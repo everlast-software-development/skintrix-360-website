@@ -10,7 +10,7 @@
  * device switches to video with no other change.
  */
 
-export const HERO_FILM = 'https://pub-fb006e1ee68f45ffbddf182152c46122.r2.dev/Model_02.mp4'
+export const HERO_FILM = 'https://media.skintrix360.ai/Model_02.mp4'
 
 /**
  * The Fit Score film, just above the footer. The device — frame, bezel,
@@ -27,10 +27,10 @@ export const FIT_FILM_WEBM = '/skintrix-phone-v3.webm'
 export const FIT_POSTER = '/skintrix-phone-v3-poster.png'
 /* Still on R2: the fallback is the one v3 asset not copied into `public/`. */
 export const FIT_FILM_MP4 =
-  'https://pub-fb006e1ee68f45ffbddf182152c46122.r2.dev/skintrix-phone-v3.mp4'
+  'https://media.skintrix360.ai/skintrix-phone-v3.mp4'
 
 /** The scroll-scrubbed film in the "Built into every scan" section. */
-export const DETAIL_FILM = 'https://pub-fb006e1ee68f45ffbddf182152c46122.r2.dev/Model_03.mp4'
+export const DETAIL_FILM = 'https://media.skintrix360.ai/Model_03.mp4'
 
 export const APP_FILM = {
   /** Hero device — the app's analysis flow. */

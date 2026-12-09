@@ -21,7 +21,7 @@ import { EASE } from '@/lib/motion'
  *   viewportX% = (sourceX% * 8.89 - 244.5) / 4
  */
 
-const VIDEO_SRC = 'https://pub-fb006e1ee68f45ffbddf182152c46122.r2.dev/Model_03.mp4'
+const VIDEO_SRC = 'https://media.skintrix360.ai/Model_03.mp4'
 
 type Marker = { id: string; x: number; y: number }
 
