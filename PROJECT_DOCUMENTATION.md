@@ -1,952 +1,973 @@
 # SkinTrix360 Website: Project Documentation
 
-This is the complete guide to the **SkinTrix360 marketing website** (`https://skintrix360.com/`).
-It is written for a developer who has never seen this project. After reading it you should be able
-to understand, run, change and deploy the site without asking the original developers.
+**The single reference for the `skintrix360.com` marketing website.** It covers what the site is,
+how it is built, what every part does, where data goes, and how to run, change and deploy it.
 
-Everything here was checked against the source code. If something is described as missing ("there
-is no backend", "there are no forms"), it was checked to be missing, not left out. Code references
-are given as `path/to/file.tsx` so you can open the file alongside this document.
-
----
-
-## Contents
-
-1. [At a glance](#1-at-a-glance)
-2. [Glossary](#2-glossary)
-3. [Technology stack](#3-technology-stack)
-4. [Repository layout](#4-repository-layout)
-5. [What happens when someone opens the site](#5-what-happens-when-someone-opens-the-site)
-6. [Pages and routing](#6-pages-and-routing)
-7. [Shared layout (on every page)](#7-shared-layout-on-every-page)
-8. [The landing page, section by section](#8-the-landing-page-section-by-section)
-9. [The legal pages](#9-the-legal-pages)
-10. [Every link and button](#10-every-link-and-button)
-11. [Forms, email, APIs and backend](#11-forms-email-apis-and-backend)
-12. [External services and integrations](#12-external-services-and-integrations)
-13. [Where to change things (content map)](#13-where-to-change-things-content-map)
-14. [Styling and design system](#14-styling-and-design-system)
-15. [Animation and scrolling system](#15-animation-and-scrolling-system)
-16. [Configuration and environment variables](#16-configuration-and-environment-variables)
-17. [Local setup and commands](#17-local-setup-and-commands)
-18. [Build and deployment](#18-build-and-deployment)
-19. [Debugging aids and dev-only files](#19-debugging-aids-and-dev-only-files)
-20. [Security and privacy](#20-security-and-privacy)
-21. [Troubleshooting](#21-troubleshooting)
-22. [Known issues and pending tasks](#22-known-issues-and-pending-tasks)
-
----
-
-## 1. At a glance
-
-| Question | Answer |
+| | |
 | --- | --- |
-| What is it? | A marketing site for **SkinTrix360**, an AI skin-analysis **mobile app** (iOS and Android). It explains the app and sends visitors to the App Store or Google Play. |
-| Who runs the product? | The legal pages name **Alfa Line Digital** (Abu Dhabi, UAE) as the data controller and copyright holder. |
-| What kind of website? | A **static single-page application (SPA)**: React 19 + TypeScript, built with Vite 8, styled with Tailwind CSS v4. |
-| Pages | `/` (landing page), `/privacy-policy`, `/delete-account`. |
-| Backend / API / database | **None in this repository.** The site never calls an API. |
-| Forms / sign-in / email sending | **None.** The only "contact" method is email (`mailto:`) links on the two legal pages. |
-| Data shown on the page | All hard-coded in the source: prices, FAQ, sample UV reading, sample calendar. Nothing is fetched live. |
-| Hosting | **Railway**, running `npm start` (the `serve` static file server). |
-| Large videos | Served from `https://media.skintrix360.ai` (Cloudflare R2 storage), not from this repo. |
-| Repository | `github.com/manarmostafaeverlast/skintrix360.com`. GitHub reports that it has **moved to** `github.com/everlast-software-development/skintrix-360-website`. Pushes to the old address are still redirected. |
-
-**The site is not the app.** Sign-in, skin scans, payments (the page mentions Stripe),
-consultations and account deletion all happen inside the mobile app. That app and its server
-(`app.skintrix360.com`, which the Privacy Policy mentions) are **not** in this repository. This
-website only describes them.
+| Repository | `github.com/everlast-software-development/skintrix-360-website` (GitHub redirects the old address `github.com/manarmostafaeverlast/skintrix360.com` here) |
+| Live URL | `https://skintrix360.com/` (canonical URL in `index.html`) |
+| Documented state | Branch `main`, code as of commit `cb059d8` (the last code change). Later commits only change documentation. |
+| Method | Every statement was traced to a file in this repository. Anything that couldn't be verified says **"Not identified in the source code"**. |
 
 ---
 
-## 2. Glossary
+## Table of contents
 
-| Term | Meaning |
+- [A. Project Overview](#a-project-overview)
+- [B. Project Structure](#b-project-structure)
+- [C. Pages & Sections](#c-pages--sections)
+- [D. Features & Functionality](#d-features--functionality)
+- [E. Forms & Email Configuration](#e-forms--email-configuration)
+- [F. Backend & API](#f-backend--api)
+- [G. Environment Variables & Configuration](#g-environment-variables--configuration)
+- [H. SEO & Performance](#h-seo--performance)
+- [I. Security](#i-security)
+- [J. Dependencies](#j-dependencies)
+- [K. Deployment & Hosting](#k-deployment--hosting)
+- [L. Maintenance & Troubleshooting](#l-maintenance--troubleshooting)
+- [M. External Services & Integrations](#m-external-services--integrations)
+- [N. Implementation Status Summary](#n-implementation-status-summary)
+
+---
+
+## A. Project Overview
+
+### A.1 What the website is
+
+| Item | Details |
 | --- | --- |
-| **Section** | One full-width block of the landing page (for example "Pricing"). Each is a React component in `src/components/sections/`. |
-| **Anchor / hash link** | A link such as `#download` that scrolls to the element with `id="download"`. |
-| **Token** | The app's in-app currency. Each app action costs tokens, and plans give a monthly allowance. The website only *displays* this. |
-| **Pin / pinned** | A GSAP ScrollTrigger effect: the hero section stays fixed on screen while you scroll, and the scroll moves it through "stages" instead of moving the page. |
-| **Stage** | One state of the pinned hero (0 = intro, 1–3 = groups of feature cards, 4 = closing message). |
-| **Lazy section** | A section whose JavaScript is a separate file ("chunk") downloaded in parallel with the first paint, instead of being part of the main bundle. |
-| **Footer reveal** | The visual effect where the last section slides up and uncovers the footer, which looks as if it was sitting underneath the page. |
-| **R2** | Cloudflare's object storage. It serves the large `.mp4` films at `media.skintrix360.ai`. |
-| **svh** | "Small viewport height": a CSS unit that does not change when a phone's address bar hides or shows. Used to keep scroll animations stable on phones. |
+| Name | **SkinTrix360** (also written "SkinTrix 360" in the copy) |
+| Purpose | A marketing and landing site for the SkinTrix360 **mobile app**. It explains the app and sends visitors to the Apple App Store or Google Play. |
+| Business type / industry | Consumer health and beauty technology: AI skin analysis (`index.html` JSON-LD: `"applicationCategory": "HealthApplication"`, `"operatingSystem": "iOS, Android"`) |
+| Operator | **Alfa Line Digital**, Abu Dhabi, UAE. It is named as data controller and copyright holder in `src/pages/PrivacyPolicy.tsx` and `src/pages/DeleteAccount.tsx`. |
+| Target audience | Consumers who want to understand and track their skin. The FAQ also targets dermatologists, aesthetic clinics and other professionals (`src/components/sections/Faq.tsx`), and the Unlimited plan is described as "for power users and clinics" (`Pricing.tsx`). |
+| Main objective | App downloads. Every call to action leads to `#download` or straight to an app store. |
+
+### A.2 The website and the app are separate
+
+This repository contains **only the website**. Sign-in, skin scans, payments (the Pricing section
+says "Powered by Stripe"), consultations and account deletion all happen **inside the mobile app**.
+The app and its server (`app.skintrix360.com`, mentioned in the Privacy Policy text) are not in
+this repository. Where the site describes those features, this document records the text only.
+
+### A.3 Feature summary
+
+- A one-page marketing landing page with 10 sections, scroll-driven animation and separate
+  phone, tablet and desktop layouts.
+- Two legal pages: `/privacy-policy` and `/delete-account`.
+- Interactive but **client-only** widgets: a pricing monthly/yearly toggle, an FAQ accordion, and a
+  week-calendar day picker.
+- Links to the App Store, Google Play and social media profiles, plus `mailto:` links for support.
+- **No** forms, backend, API calls, sign-in, analytics (in committed code) or data storage.
+
+### A.4 Technologies (resolved versions from `package-lock.json`)
+
+| Technology | Declared (`package.json`) | Resolved (lock file) |
+| --- | --- | --- |
+| React / React DOM | `^19.2.8` | 19.2.8 |
+| TypeScript | `~6.0.2` | 6.0.3 |
+| Vite | `^8.2.0` | 8.2.1 |
+| `@vitejs/plugin-react` | `^6.0.4` | 6.0.5 |
+| Tailwind CSS / `@tailwindcss/vite` | `^4.3.3` | 4.3.3 |
+| Framer Motion | `^13.0.0` | 13.0.0 |
+| GSAP (with ScrollTrigger) | `^3.15.0` | 3.15.0 |
+| `react-icons` | `^5.7.0` | 5.7.0 |
+| `lucide-react` | `^1.33.0` | 1.33.0 |
+| `@radix-ui/react-avatar` | `^1.2.6` | 1.2.6 |
+| `class-variance-authority` | `^0.7.1` | 0.7.1 |
+| `@fontsource-variable/nunito` | `^5.3.0` | 5.3.0 |
+| `serve` | `^14.2.6` | 14.2.6 |
+| Oxlint | `^1.75.0` | 1.77.0 |
+| Node.js | `engines.node: ">=22.12.0"`, `.node-version: 22` | — |
 
 ---
 
-## 3. Technology stack
+## B. Project Structure
 
-| Area | Technology | Version (from `package.json`) | Used for |
-| --- | --- | --- | --- |
-| Language | TypeScript, strict mode | `~6.0.2` | All source code |
-| UI | React + React DOM | `^19.2.8` | Components and rendering |
-| Build / dev server | Vite + `@vitejs/plugin-react` | `^8.2.0` / `^6.0.4` | Dev server with hot reload, production bundling |
-| CSS | Tailwind CSS v4 via `@tailwindcss/vite`, plus a ~3,000-line custom stylesheet | `^4.3.3` | Layout, design tokens, section styles |
-| Animation | Framer Motion (`m.*` components inside `LazyMotion`) | `^13.0.0` | Fade/slide reveals, pricing number swap, scroll-linked effects |
-| Scroll animation | GSAP + ScrollTrigger | `^3.15.0` | Pinned hero, word-by-word heading reveals |
-| Icons | `react-icons` (mostly the Lucide `lu` set and Font Awesome `fa`/`fa6`), `lucide-react` | `^5.7.0`, `^1.33.0` | All icons |
-| UI helpers | `@radix-ui/react-avatar`, `class-variance-authority` | `^1.2.6`, `^0.7.1` | Avatar stack in Consultation; badge variants |
-| Font | Nunito Variable, self-hosted via `@fontsource-variable/nunito` | `^5.3.0` | The only typeface. No Google Fonts request. |
-| Lint | Oxlint | `^1.75.0` | `npm run lint` |
-| Production server | `serve` | `^14.2.6` | Serves `dist/` on Railway |
-| Dev-only | `playwright-core`, `qrcode` | `^1.62.1`, `^1.5.4` | Screenshot/QA scripts. Not used by the site. |
-| Runtime | Node.js `>= 22.12.0` | `.node-version` = `22` | Building and serving |
-
-There is **no test framework** and **no CI pipeline** (no GitHub Actions or similar) in the repository.
-
----
-
-## 4. Repository layout
+### B.1 Folder tree
 
 ```
 skintrix360.com/
-├── index.html                 Main HTML shell: <title>, SEO + social meta tags, JSON-LD, favicons
-├── package.json               Scripts and dependencies
-├── package-lock.json          Exact dependency versions (Railway's `npm ci` requires it to match)
-├── vite.config.ts             Vite: React + Tailwind plugins, "@" alias → ./src, build target es2022
-├── tsconfig*.json             TypeScript settings (strict; "@/*" → "src/*")
-├── .oxlintrc.json             Lint rules
-├── .node-version              "22" (picked up by hosts and version managers)
-├── README.md                  The untouched Vite template README (not project-specific)
-├── PROJECT_DOCUMENTATION.md   This file
-│
-├── public/                    Files served as-is from the site root (see table below)
-├── src/                       All application code (see below)
-│
-├── faqchat.html, smartskin.html, src/*-preview.tsx   Dev-only preview pages (§19)
-├── faq3.mjs                   One-off Playwright QA script (§19)
-├── shots/                     QA screenshots committed during development. Not used by the site.
-└── undefined/                 Two stray screenshots committed by accident. Not used by the site.
+├── index.html                  HTML entry: <title>, meta/OG/Twitter tags, JSON-LD, favicons, scroll-restoration script
+├── package.json                Scripts (dev/build/lint/preview/start), dependencies, engines.node
+├── package-lock.json           Resolved dependency tree (Railway's `npm ci` requires it to match package.json)
+├── vite.config.ts              Vite: React + Tailwind plugins, "@" → ./src alias, build.target es2022
+├── tsconfig.json               Project references → tsconfig.app.json, tsconfig.node.json
+├── tsconfig.app.json           Compiler options for src/ (strict, bundler resolution, "@/*" paths)
+├── tsconfig.node.json          Compiler options for vite.config.ts
+├── .oxlintrc.json              Oxlint plugins (react, typescript, oxc) and two rules
+├── .node-version               "22", read by hosts and Node version managers
+├── .gitignore                  Ignores node_modules, dist, *.local, logs, editor dirs, some shots/ subfolders
+├── README.md                   Unmodified Vite template text. Contains nothing project-specific.
+├── PROJECT_DOCUMENTATION.md    This document
+├── faqchat.html                Dev-only HTML entry → src/faqchat-preview.tsx
+├── smartskin.html              Dev-only HTML entry → src/smartskin-preview.tsx
+├── faq3.mjs                    One-off Playwright QA script for the FAQ section
+├── public/                     Static files copied unchanged to the site root (see B.2)
+├── shots/                      Committed QA screenshots and JSON measurements. Not used by the site.
+├── undefined/                  Two stray screenshots committed by accident. Not used by the site.
+└── src/
+    ├── main.tsx                Browser entry: font + CSS import, scroll reset, React root
+    ├── App.tsx                 App shell, path-based routing, lazy sections, hash-link alignment
+    ├── faqchat-preview.tsx     Dev preview of FaqChatAnimated
+    ├── smartskin-preview.tsx   Dev preview of pages/SmartSkinAI
+    ├── styles/index.css        Tailwind import, @theme tokens, @utility classes, keyframes, section CSS (~3,000 lines)
+    ├── lib/
+    │   ├── site.ts             SITE constants (URLs, store links) + hero and "what it does" copy
+    │   ├── media.ts            Video/poster URLs (R2 media host + /public)
+    │   ├── gsap.ts             Single GSAP instance; registers ScrollTrigger; ignoreMobileResize
+    │   ├── scrollRefresh.ts    requestScrollRefresh() (debounced ScrollTrigger.refresh) + readSvh()
+    │   ├── lazySection.tsx     React.lazy wrapper for named exports + post-mount re-measure
+    │   ├── motion.ts           EASE curve, VIEWPORT, fadeUp/scaleIn/stagger variants
+    │   └── cn.ts               className joiner
+    ├── hooks/
+    │   ├── useScrollRefresh.ts          ScrollTrigger re-measure on fonts/resize/width change
+    │   ├── useIdleOffscreenAnimation.ts Pauses CSS animations in off-screen sections
+    │   ├── useTextReveal.ts             Word-by-word heading reveal (GSAP)
+    │   ├── useMediaQuery.ts             matchMedia hook, correct on first render
+    │   ├── useMagnetic.ts               Cursor "magnet" effect (used only by retired code)
+    │   └── useParallax.ts               Scroll parallax (unused)
+    ├── pages/
+    │   ├── PrivacyPolicy.tsx   /privacy-policy
+    │   ├── DeleteAccount.tsx   /delete-account
+    │   └── SmartSkinAI.tsx     A page for a different product ("SmartSkin AI"). Not routed.
+    └── components/
+        ├── layout/             Navbar, Footer, Preloader, ScrollProgress, FixedFooter (unused)
+        ├── sections/           Landing sections (10 live, 17 retired) + skin-plan/ subfolder
+        ├── ui/                 Reusable components (see B.5)
+        └── app-screens/        Mock in-phone app screens (unused)
 ```
 
-### `src/`
+### B.2 `public/` assets
 
-```
-src/
-├── main.tsx                   Entry point: loads font + CSS, resets scroll, mounts <App/>
-├── App.tsx                    Page shell, routing, lazy-loading, hash-link handling
-├── styles/index.css           Tailwind import + the whole design system and section styles
-├── lib/
-│   ├── site.ts                Site-wide constants: store URLs, hero/"what it does" copy
-│   ├── media.ts               Video and poster URLs
-│   ├── gsap.ts                Creates GSAP once and registers ScrollTrigger
-│   ├── scrollRefresh.ts       Safe, debounced "re-measure scroll animations" + svh helper
-│   ├── lazySection.tsx        Helper that turns a section into a lazily loaded chunk
-│   ├── motion.ts              Shared easing curve and Framer Motion presets
-│   └── cn.ts                  Tiny className joiner
-├── hooks/
-│   ├── useScrollRefresh.ts          Re-measures scroll animations after fonts load / on resize
-│   ├── useIdleOffscreenAnimation.ts Pauses CSS animations that are off screen
-│   ├── useTextReveal.ts             Word-by-word heading reveal
-│   ├── useMediaQuery.ts             Reads a CSS media query on first render
-│   ├── useParallax.ts               (unused)
-│   └── useMagnetic.ts               (unused)
-├── pages/
-│   ├── PrivacyPolicy.tsx      /privacy-policy
-│   ├── DeleteAccount.tsx      /delete-account
-│   └── SmartSkinAI.tsx        A different product's landing page. Not routed (§19).
-└── components/
-    ├── layout/                Navbar, Footer, Preloader, ScrollProgress (+ unused FixedFooter)
-    ├── sections/              Landing-page sections, live and retired (§8, §22)
-    │   └── skin-plan/         The "My Skincare Plan & Calendar" section and its data
-    ├── ui/                    Reusable building blocks (Button, FeatureTile, cards, grid, …)
-    └── app-screens/           Mock app screens (unused)
-```
-
-### `public/` (served from the site root, for example `public/mockup.png` → `/mockup.png`)
-
-| File | Used by |
+| File | Used by (live site) |
 | --- | --- |
-| `mockup.png` | Hero phone frame. The Preloader also waits for it to decode. |
-| `image.jpg` | "What it does" portrait |
-| `image-3.webp` | Face in the "Scan" step card (How it works) |
-| `screen-1.webp`, `screen-2.webp`, `screen3.webp` | The three phone screenshots in How it works |
-| `skin.webp` | Large photo in the Consultation grid |
-| `skintrix-phone-v3.webm`, `skintrix-phone-v3-poster.png` | Fit Score / download section film and its poster |
-| `favicon-32.png`, `favicon-512.png`, `apple-touch-icon.png` | Browser and home-screen icons (in `index.html`) |
-| `SkinTrix360-logo.webp` | Social-share image (`og:image`, `twitter:image`) |
-| `SkinTrix360.webp`, `favicon.svg`, `image-1.webp`, `image-2.webp`, `app scan.jpeg`, `backround .webp` | Not referenced by the live site. They are used by retired components or not at all. Note the spaces in two of the file names. |
+| `mockup.png` | Hero phone frame (`Hero.tsx`). The Preloader waits for it to decode. |
+| `image.jpg` | "What it does" portrait (`WhatItDoes.tsx`) |
+| `image-3.webp` | Face in the "Scan" card (`HowItWorks.tsx`) |
+| `screen-1.webp`, `screen-2.webp`, `screen3.webp` | Phone fan (`HowItWorks.tsx`) |
+| `skin.webp` | Consultation photo card (`Consultation.tsx`) |
+| `skintrix-phone-v3.webm`, `skintrix-phone-v3-poster.png` | Download-section film and poster (`lib/media.ts` → `FitScoreSection.tsx`) |
+| `favicon-32.png`, `favicon-512.png`, `apple-touch-icon.png` | `index.html` icons |
+| `SkinTrix360-logo.webp` | `og:image` / `twitter:image` in `index.html` |
+| `SkinTrix360.webp`, `favicon.svg`, `image-1.webp`, `image-2.webp`, `app scan.jpeg`, `backround .webp` | Not referenced by the live site (only by retired code or not at all) |
 
----
+### B.3 Entry points
 
-## 5. What happens when someone opens the site
+| Entry | File | Notes |
+| --- | --- | --- |
+| Frontend (production) | `index.html` → `src/main.tsx` → `src/App.tsx` | The only Vite build input (no `build.rollupOptions.input` in `vite.config.ts`) |
+| Frontend (dev previews) | `faqchat.html`, `smartskin.html` | Served by `npm run dev` only. Not built. |
+| Backend | **None.** Production runs the static file server `serve` (`package.json` → `start`). | See F |
 
-1. **`index.html` loads.** A tiny inline script sets `history.scrollRestoration = 'manual'`, so a
-   reload does not drop the visitor halfway down the page with the animations above already
-   played. The `<head>` also holds the title, meta description, canonical URL, Open Graph and
-   Twitter tags, favicons, a `preconnect` to `media.skintrix360.ai`, and a JSON-LD
-   `SoftwareApplication` block listing both store URLs (for search engines).
-2. **`src/main.tsx` runs.** It loads the Nunito font and `index.css`, scrolls to the top (unless
-   the URL has a `#hash`), and mounts `<App />`.
-3. **`src/App.tsx` decides the page** from the URL path (§6) and renders the shared shell (§7).
-4. **The Preloader** covers the screen with the logo until the hero phone image is decoded and
-   the font has loaded. It stays at least 0.5 s and at most 5 s, then fades away.
-5. **Lazy sections download in parallel.** Every section below "UV Index", and both legal pages,
-   are separate JS files that start downloading immediately, while the Preloader is still up.
-   They are not "load when scrolled to".
-6. **Scroll measurements are refreshed.** As each lazy section appears, a single debounced
-   ScrollTrigger re-measure keeps the scroll animations in the right place (§15).
-7. **Hash links.** If the URL was something like `/#download`, App re-scrolls to that section
-   every time the page height changes (lazy chunks keep growing the page). It stops as soon as
-   the visitor touches, scrolls or presses a key, or after 6 seconds.
+### B.4 Routing structure
 
----
-
-## 6. Pages and routing
-
-There is **no router library**. `App.tsx` reads `window.location.pathname` once, strips a trailing
-slash, and looks it up:
+There is no router library. `src/App.tsx` reads `window.location.pathname` once when the module
+loads and strips a trailing slash:
 
 ```ts
 const ROUTES = {
   '/privacy-policy': PrivacyPolicy,
   '/delete-account': DeleteAccount,
 } as const
-// any other path → the landing page
+const Page = ROUTES[path] ?? Landing   // every other path renders the landing page
 ```
 
-| URL | What renders | Browser tab title |
+- Every link triggers a full page load. There is no client-side history handling.
+- **Server fallback is required:** the host must serve `index.html` for every path. Production uses
+  `serve -s` (SPA mode), and the Vite dev server does it automatically.
+- Redirects: **none** configured. Unknown paths (for example `/contact`) render the landing page
+  with HTTP 200.
+
+### B.5 Component tree (live site)
+
+```
+main.tsx
+└── App                                   src/App.tsx
+    └── LazyMotion (framer-motion)
+        ├── <a> Skip to content
+        ├── Preloader                     layout/Preloader.tsx → ui/Logo, lib/gsap
+        ├── Navbar                        layout/Navbar.tsx → ui/Logo, ui/Button
+        ├── ScrollProgress                layout/ScrollProgress.tsx
+        ├── <main id="main">
+        │   ├── Landing (path "/" or unknown)
+        │   │   ├── Hero                  sections/Hero.tsx → ui/Button, hooks/useMediaQuery, lib/media, lib/scrollRefresh, lib/gsap
+        │   │   │   └── ScrollHero (≥601px) | SimpleHero (≤600px)
+        │   │   ├── WhatItDoes            sections/WhatItDoes.tsx → ui/Reveal
+        │   │   ├── HowItWorks            sections/HowItWorks.tsx → ui/Reveal, ui/FeatureTile
+        │   │   ├── UvIndex               sections/UvIndex.tsx → ui/FeatureTile
+        │   │   ├── SkinPlan  (lazy)      sections/skin-plan/ → PlanFlow, WeekStrip, Agenda
+        │   │   ├── Consultation (lazy)   sections/Consultation.tsx → ui/bento-grid, ui/card, ui/badge, ui/avatar, ui/FeatureTile
+        │   │   ├── Compatibility (lazy)  sections/Compatibility.tsx → ui/compatibility-verdicts → ui/FeatureTile
+        │   │   ├── Pricing (lazy)        sections/Pricing.tsx → ui/FeatureTile
+        │   │   ├── Faq (lazy)            sections/Faq.tsx
+        │   │   └── FitScoreSection (lazy) sections/FitScoreSection.tsx (StoreBadge defined inside)
+        │   ├── PrivacyPolicy (lazy, "/privacy-policy")
+        │   └── DeleteAccount (lazy, "/delete-account")
+        └── Footer                        layout/Footer.tsx → ui/Logo, ui/FlickeringGrid, hooks/useMediaQuery
+```
+
+Most section headings use `hooks/useTextReveal`. `ui/Reveal` and `lib/motion` provide the
+Framer Motion fade-ups.
+
+### B.6 Where each component, hook and helper is used
+
+| Module | Used by | Status |
 | --- | --- | --- |
-| `/` (and any unknown path, such as `/contact`) | Landing page (§8) | "SkinTrix360 — Skin Intelligence, Simplified" |
-| `/privacy-policy` (or `/privacy-policy/`) | Privacy Policy (§9.1) | "Privacy Policy — SkinTrix360" |
-| `/delete-account` (or `/delete-account/`) | Delete-account instructions (§9.2) | "Delete your SkinTrix360 account — SkinTrix360" |
+| `ui/Button.tsx` | Navbar, Hero (FeatureSpotlight is retired) | Live |
+| `ui/Logo.tsx` | Navbar, Footer, Preloader | Live |
+| `ui/FeatureTile.tsx` | HowItWorks, UvIndex, Consultation, Pricing, compatibility-verdicts | Live |
+| `ui/Reveal.tsx` | WhatItDoes, HowItWorks (plus retired sections) | Live |
+| `ui/FlickeringGrid.tsx` | Footer | Live |
+| `ui/compatibility-verdicts.tsx` | Compatibility | Live |
+| `ui/bento-grid.tsx`, `ui/card.tsx`, `ui/badge.tsx`, `ui/avatar.tsx` | Consultation | Live |
+| `ui/FaqChatAnimated.tsx` | `faqchat-preview.tsx` only | Dev preview |
+| `ui/FeatureSpotlight.tsx`, `ui/SkinAnalysisPanel.tsx`, `ui/StoreButton.tsx` | Retired sections only | Unused |
+| `ui/animated-video-on-scroll.tsx`, `ui/container-scroll-context.ts`, `ui/DeviceScreen.tsx`, `ui/faq-chat-conversation.tsx`, `ui/PhoneMockup.tsx`, `ui/ScrollHighlightText.tsx`, `ui/SkinVisionStage.tsx` | Nothing live | Unused |
+| `layout/FixedFooter.tsx` | Nothing | Unused |
+| `hooks/useScrollRefresh.ts`, `hooks/useIdleOffscreenAnimation.ts` | App | Live |
+| `hooks/useTextReveal.ts` | WhatItDoes, HowItWorks, UvIndex, SkinPlan, Consultation, Pricing, Faq, FitScoreSection | Live |
+| `hooks/useMediaQuery.ts` | Hero, Footer | Live |
+| `hooks/useMagnetic.ts` | FinalBanner, StoreButton (both retired) | Unused |
+| `hooks/useParallax.ts` | Nothing | Unused |
+| `lib/site.ts` | Footer, FitScoreSection, Pricing (`SITE`); Hero (`HERO`, `HERO_CLOSE`); WhatItDoes (`WHAT`) | Live (partly; see L.4) |
+| `lib/media.ts` | Hero, FitScoreSection | Live |
+| `lib/gsap.ts` | Hero, Preloader, useTextReveal, useScrollRefresh, scrollRefresh | Live |
+| `lib/scrollRefresh.ts`, `lib/lazySection.tsx`, `lib/motion.ts`, `lib/cn.ts` | Throughout | Live |
+| Retired sections (17 files, see L.4) and `components/app-screens/*` | Not imported by `App.tsx` | Unused |
 
-How it behaves:
+### B.7 State management
 
-- **Every link is a normal page load.** There is no client-side navigation, so clicking "Privacy
-  Policy" reloads the document and `App.tsx` reads the new path.
-- **The host must use an SPA fallback.** The server must answer *any* path with `index.html`. If it
-  doesn't, opening `/privacy-policy` directly returns 404. `serve -s` (production) and the Vite dev
-  server both do this.
-- **Adding a page:** create a component in `src/pages/`, add it to `ROUTES` with
-  `lazySection(() => import('@/pages/YourPage'), 'YourPage')`, and set `document.title` in an
-  effect, as the existing pages do.
+There is no global state library and no React context of our own. (`LazyMotion` is a
+Framer Motion provider.) All state is local `useState` that resets on reload:
 
----
+| State | Where |
+| --- | --- |
+| Navbar "condensed" after 16px of scroll | `Navbar.tsx` |
+| Preloader visible / done | `Preloader.tsx` |
+| Hero stage (0–4), canvas scale | `Hero.tsx` |
+| Selected day and visible week | `skin-plan/SkinPlan.tsx` |
+| Monthly vs yearly | `Pricing.tsx` |
+| Open FAQ item | `Faq.tsx` |
+| UV card "seen" (animation trigger) | `UvIndex.tsx` |
+| Footer band height (wordmark size) | `Footer.tsx` |
+| Store badge image failed | `FitScoreSection.tsx` (`StoreBadge`) |
 
-## 7. Shared layout (on every page)
-
-`App.tsx` renders this shell around every page:
-
-```
-<LazyMotion>                       Framer Motion feature provider (required, see §15)
-  "Skip to content" link           Hidden until focused with the keyboard → jumps to #main
-  <Preloader/>                     Loading curtain (first load only)
-  <Navbar/>                        Fixed top bar
-  <ScrollProgress/>                2px gradient bar at the very top showing scroll progress
-  <div class="flex min-h-[100svh] flex-col">
-    <main id="main"> …page… </main>
-    <Footer/>
-  </div>
-</LazyMotion>
-```
-
-### 7.1 Navbar (`components/layout/Navbar.tsx`)
-
-- Fixed to the top and 72px tall. It is transparent at the top of the page and turns into a
-  blurred glass bar after 16px of scrolling.
-- **Logo** (left): goes to the top of the landing page. On `/` it is `href="#"`; on the legal
-  pages it is `href="/"`.
-- **"Get Started"** button (right): goes to the download section. On `/` it is `#download`; on the
-  legal pages it is `/#download`, which loads the landing page and scrolls there.
-- There is no menu or other navigation links. (`NAV_LINKS` in `site.ts` exists but is unused.)
-
-### 7.2 Preloader (`components/layout/Preloader.tsx`)
-
-A full-screen curtain with the logo. It waits for whichever finishes **last**: `/mockup.png`
-decoded, `document.fonts.ready`, or a 500ms minimum. It **always** lifts after 5 s, so a slow
-network can never trap the visitor. While it is up, scrolling is locked. Screen readers hear
-"Loading SkinTrix360". With reduced motion it does not pulse or fade.
-
-### 7.3 Scroll progress bar (`components/layout/ScrollProgress.tsx`)
-
-A 2px bar fixed to the top of the window whose width follows page scroll progress. It is
-decorative and hidden from screen readers.
-
-### 7.4 Footer (`components/layout/Footer.tsx`)
-
-Contents, top to bottom:
-
-1. **Logo** → `/`.
-2. **Tagline:** "AI-powered skin intelligence. No brand affiliation, ever." The letters ripple in a
-   wave animation.
-3. **Social grid:** five links in a 6-cell grid (2 columns on phones, 3 from 769px). All open in a
-   new tab:
-
-   | Label | Link |
-   | --- | --- |
-   | Instagram | `https://www.instagram.com/skintrix360.ai/` |
-   | TikTok | `https://www.tiktok.com/@skintrix360.ai` |
-   | Facebook | `https://www.facebook.com/profile.php?id=61590908840476` |
-   | Snapchat | `#` (placeholder) |
-   | X | `#` (placeholder) |
-
-4. **Bottom line:** "© 2026 SkinTrix360. All rights reserved." (year hard-coded), **Delete account**
-   → `/delete-account`, **Privacy Policy** → `/privacy-policy`.
-5. **"SKINTRIX 360" wordmark** drawn on a `<canvas>` as a field of flickering dots
-   (`components/ui/FlickeringGrid.tsx`).
-
-**How the footer reveal works.** The `<footer>` element reserves space at the end of the page
-equal to `--footer-h`. It sets that variable on itself: `min(760px, 88svh)`, rising to 820px from
-769px and 880px from 1025px. It clips itself with `clip-path`. Its content is a
-`position: fixed` layer anchored to the bottom of the viewport, so the content never moves. As the
-last section scrolls away, the clipped window over that fixed layer opens and the footer appears
-to be uncovered from underneath. This only works if **no ancestor** of the
-footer has `transform`, `filter`, `perspective`, `backdrop-filter`, `will-change`, `contain`,
-`overflow: hidden` or `overflow-x: clip`. Any of these makes that ancestor the containing
-block instead of the viewport. This is the most fragile rule in the codebase, and comments in
-`App.tsx`, `Footer.tsx`, `Preloader.tsx` and `Compatibility.tsx` explain it.
+Nothing is persisted. There is no `localStorage`, `sessionStorage`, cookies or IndexedDB in `src/`.
 
 ---
 
-## 8. The landing page, section by section
+## C. Pages & Sections
 
-The landing page is the `Landing` component in `App.tsx`. Sections render in this order (the `id`
-is what a `#hash` link targets):
+### C.1 Pages
 
-| # | Section | `id` | Loaded | File |
+| Route | Component | Purpose | Tab title |
+| --- | --- | --- | --- |
+| `/` and any unknown path | `Landing` in `src/App.tsx` | Marketing landing page | "SkinTrix360 — Skin Intelligence, Simplified" (`index.html`) |
+| `/privacy-policy` (+ trailing slash) | `src/pages/PrivacyPolicy.tsx` | App privacy policy | "Privacy Policy — SkinTrix360" (set in a `useEffect`) |
+| `/delete-account` (+ trailing slash) | `src/pages/DeleteAccount.tsx` | How to delete an app account | "Delete your SkinTrix360 account — SkinTrix360" |
+| `/faqchat.html` (dev only) | `src/faqchat-preview.tsx` | Preview of an old chat-style FAQ | "SkinTrix 360 — animated FAQ chat" |
+| `/smartskin.html` (dev only) | `src/smartskin-preview.tsx` | Preview of an unrelated "SmartSkin AI" page | "SmartSkin AI — preview" |
+
+### C.2 Landing page sections (display order)
+
+| # | Section | Anchor `id` | Loading | File |
 | - | --- | --- | --- | --- |
-| 1 | Hero | `top` | in main bundle | `sections/Hero.tsx` |
-| 2 | What it does | `what` | in main bundle | `sections/WhatItDoes.tsx` |
-| 3 | How it works | `how-it-works` | in main bundle | `sections/HowItWorks.tsx` |
-| 4 | UV Index | `uv-index` | in main bundle | `sections/UvIndex.tsx` |
-| 5 | My Skincare Plan & Calendar | `skin-plan` | lazy | `sections/skin-plan/` |
-| 6 | Professional consultation | `consultation` | lazy | `sections/Consultation.tsx` |
-| 7 | Product compatibility | `compatibility` | lazy | `sections/Compatibility.tsx` + `ui/compatibility-verdicts.tsx` |
-| 8 | Pricing | `pricing` | lazy | `sections/Pricing.tsx` |
-| 9 | FAQ | `faq` | lazy | `sections/Faq.tsx` |
-| 10 | Fit Score / Download | `download` | lazy | `sections/FitScoreSection.tsx` |
+| 1 | Hero | `top` | main bundle | `src/components/sections/Hero.tsx` |
+| 2 | What it does | `what` | main bundle | `src/components/sections/WhatItDoes.tsx` |
+| 3 | How it works | `how-it-works` | main bundle | `src/components/sections/HowItWorks.tsx` |
+| 4 | UV Index | `uv-index` | main bundle | `src/components/sections/UvIndex.tsx` |
+| 5 | My Skincare Plan & Calendar | `skin-plan` | lazy chunk | `src/components/sections/skin-plan/` |
+| 6 | Professional consultation | `consultation` | lazy chunk | `src/components/sections/Consultation.tsx` |
+| 7 | Product compatibility | `compatibility` | lazy chunk | `src/components/sections/Compatibility.tsx` + `src/components/ui/compatibility-verdicts.tsx` |
+| 8 | Pricing | `pricing` | lazy chunk | `src/components/sections/Pricing.tsx` |
+| 9 | FAQ | `faq` | lazy chunk | `src/components/sections/Faq.tsx` |
+| 10 | Fit Score / Download | `download` | lazy chunk | `src/components/sections/FitScoreSection.tsx` |
 
-Most section headings use the word-by-word reveal (`useTextReveal`). Many sections open with a
-small coloured "feature tile" label (`ui/FeatureTile.tsx`), whose colour shows the feature group:
-teal = analysis, sky blue = tracking, indigo = planning.
+**All content is hard-coded** in the files listed. No section fetches data.
 
-### 8.1 Hero (`#top`)
+#### 1. Hero (`#top`)
 
-**Purpose.** Introduces the app and tells a short story while the visitor scrolls.
+- **Content.** Headline "AI-powered skin intelligence, / Built around your skin". Lead "See your
+  skin in more detail, understand what is changing, and turn every scan into meaningful
+  insights." Buttons **Download the App** → `#download` and **Scan your skin** → `#how-it-works`
+  ("Scan your skin" only scrolls the page). A phone image (`/mockup.png`) in front of a faint,
+  masked background film (`HERO_FILM`).
+- **Behaviour.** On screens 601px and wider the section **pins** (GSAP ScrollTrigger), and
+  scrolling steps through 5 stages. Each stage takes about half a viewport height of scrolling,
+  stages cross-fade in 0.4 s, and scrolling up reverses them:
 
-**What the visitor sees.**
-
-- **Headline:** "AI-powered skin intelligence, / Built around your skin"
-- **Lead:** "See your skin in more detail, understand what is changing, and turn every scan into
-  meaningful insights."
-- **Buttons:** "Download the App" → `#download`, and "Scan your skin" → `#how-it-works`. "Scan your
-  skin" only scrolls the page. It does not start a scan.
-- A phone (`/mockup.png`) in front of a faint, masked background film (`HERO_FILM`, i.e.
-  `https://media.skintrix360.ai/Model_02.mp4`).
-
-**The five stages.** On screens 601px and wider, the hero **pins** and scrolling steps through 5
-stages. Each stage takes about half a screen height of scrolling, and stages cross-fade in 0.4 s:
-
-| Stage | Label | Cards shown (title — subtitle) |
-| --- | --- | --- |
-| 0 | — | Headline, lead, the two buttons, the phone |
-| 1 | Skin Analysis | Skin Type — Oily · Skin Concerns — Pigmentation · Skin Condition — Healthy · Skin Analysis — AI-powered insights |
-| 2 | My Skincare Plan | Morning Routine — Cleanser · Moisturizer · SPF · Evening Routine — Treatment · Moisturizer · Recommended — Personalized products · Your Progress — Skin improvement tracking |
-| 3 | Consultation | AI Skin Insights — Review your results · Doctor Consultation — Connect with a specialist · Your Skin Report — Share your analysis · Treatment Guidance — Professional advice |
-| 4 | — | Closing: "Your Skin. Your Progress." + "Track changes over time and understand how your skin evolves with personalized insights." + **"Download the App"** → `#download` |
-
-Scrolling back up reverses the stages.
-
-**Which layout is used** (`Hero` component):
-
-| Viewport | Component | Behaviour |
-| --- | --- | --- |
-| ≥ 1025px wide **and** landscape | `ScrollHero` (`fullCanvas`) | Desktop: a fixed 1840×1430 design canvas scaled to fit, with cards in the four corners and connector lines to the face |
-| 601px and up, other cases (portrait tablets, narrow windows) | `ScrollHero` (tablet fit) | Same composition, scaled to fit the content width |
-| ≤ 600px | `SimpleHero` | Phone layout: the stages run with a 2×2 card grid under the phone |
-| Reduced motion (any width) | Same component as above | Held on stage 0. No pin is created. |
-
-The source file also contains `TabletHero`, an exported tablet variant that nothing currently uses.
-
-**Files and data.** The copy for stage 0 and stage 4 is in `src/lib/site.ts` (`HERO`, `HERO_CLOSE`).
-The card titles and subtitles are `GROUP_LABELS` and `CARD_GROUPS` near the top of `Hero.tsx`.
-The film URL is in `src/lib/media.ts`.
-
-**Debug badge.** Add `?hero-debug` to the URL to see an on-screen readout of the width,
-orientation, reduced-motion setting, which hero variant mounted, and the scale it chose (§19).
-
-### 8.2 What it does (`#what`)
-
-- **Left:** a close-up portrait (`/image.jpg`) with two labelled "read-out" pins, **Texture** and
-  **Hydration**, which fade in as you scroll. The image zooms out slightly as it scrolls past.
-- **Right:** the heading "Your skin tells / a story." and the lead "SkinTrix helps you read it. A
-  single photograph reveals patterns the eye cannot track — and turns them into a clear picture
-  of your skin health." Below them, a vertical rule grows and a "SkinTrix**360**" wordmark fades in.
-- **Below:** three numbered points:
-  - **01 Analyze**: "Understand your skin with AI-powered analysis and get a clearer picture of
-    your skin health."
-  - **02 Track**: "Monitor how your skin changes over time, and keep your progress in clear,
-    meaningful view."
-  - **03 Understand**: "Turn your skin data into clear insights that inform better, more
-    confident skincare decisions."
-- On phones (≤ 768px) the photo moves under the text, and the pin positions are recalculated for
-  the different crop.
-- **Copy** is in `site.ts` (`WHAT`). The pin positions are `READS` in `WhatItDoes.tsx`.
-- No buttons or links.
-
-### 8.3 How it works (`#how-it-works`)
-
-- **Header:** label "How it works", heading "From one photo to a plan you can follow.", and the
-  lead "From a quick skin scan to personalized insights, get a clearer understanding of your skin
-  and what it needs."
-- **Phone fan:** three app screenshots (`/screen-1.webp`, `/screen-2.webp`, `/screen3.webp`) fan
-  out from the centre when scrolled into view.
-- **Three step cards**, each with its own animated illustration:
-  - **01 Scan**: "Start with a simple skin scan and capture a clear snapshot of your skin." Shows a
-    face (`/image-3.webp`) inside an oval, with a sweeping scan line and nine scan points popping in.
-  - **02 Analyze**: "Explore your skin insights and discover what your skin is telling you." Shows
-    two endlessly drifting rows of 12 concern chips: Acne, Pigmentation, Redness, Wrinkles, Pores,
-    Skin texture, Hydration, Skin type, Sebum, UV-related damage, Skin aging, Elasticity.
-  - **03 Follow Your Progress**: "Keep track of your skin over time and see how your skin changes
-    through personalized insights." Shows a small SVG line chart of **sample** scores (5 Apr → 6 Aug)
-    that draws itself in.
-- All copy and sample data are local constants in `HowItWorks.tsx` (`STEPS`, `CONCERNS`,
-  `PROGRESS_SCORES`). The `STEPS` export in `site.ts` is a different, unused list.
-- No buttons or links.
-
-### 8.4 UV Index (`#uv-index`)
-
-- **Header:** label "UV Index · In the app", heading "Your skin does not live in a lab. Neither
-  should your advice.", and the lead "The app reads the UV where you are and turns it into one clear
-  instruction — what SPF to wear today, and when to stay out of the sun."
-- **Left card:** a sample reading for **Cairo**: UV **4.4 "Moderate"**, "Max today: 9.5", a
-  green-to-violet scale bar with an animated marker, and the advice "SPF 30+ recommended. Seek
-  shade during midday." Below it: "Live UV data in the app. Cairo shown as an example."
-- **Right list:** "What the app tells you to wear". The row matching the current reading is
-  highlighted (`aria-current`).
-
-  | Range | Level | Advice |
+  | Stage | Label | Cards (title — subtitle) |
   | --- | --- | --- |
-  | 0–2 | Low | No SPF needed |
-  | 3–5 | Moderate | SPF 30+, reapply midday |
-  | 6–7 | High | SPF 50, hat, shade 11–3 |
-  | 8–10 | Very high | SPF 50+, avoid midday sun |
-  | 11+ | Extreme | Stay indoors 11–4 |
+  | 0 | — | Headline, lead, two buttons |
+  | 1 | Skin Analysis | Skin Type — Oily · Skin Concerns — Pigmentation · Skin Condition — Healthy · Skin Analysis — AI-powered insights |
+  | 2 | My Skincare Plan | Morning Routine — Cleanser · Moisturizer · SPF · Evening Routine — Treatment · Moisturizer · Recommended — Personalized products · Your Progress — Skin improvement tracking |
+  | 3 | Consultation | AI Skin Insights — Review your results · Doctor Consultation — Connect with a specialist · Your Skin Report — Share your analysis · Treatment Guidance — Professional advice |
+  | 4 | — | "Your Skin. Your Progress." + "Track changes over time and understand how your skin evolves with personalized insights." + **Download the App** → `#download` |
 
-- **The data is static.** The website does **not** ask for location, fetch UV data or read the
-  clock. All values are the `UV` and `BANDS` constants in `UvIndex.tsx`. The component accepts a
-  `data` prop, but the page doesn't pass one.
-- No buttons or links.
+- **Layout selection** (`Hero()`):
 
-### 8.5 My Skincare Plan & Calendar (`#skin-plan`)
+  | Viewport | Rendered |
+  | --- | --- |
+  | ≥ 1025px and landscape | `ScrollHero` with the full 1840×1430 design canvas: cards in four corners, connector lines |
+  | ≥ 601px, otherwise | `ScrollHero` scaled to fit the content width (portrait tablets, narrow windows) |
+  | ≤ 600px | `SimpleHero`: phone layout with a 2×2 card grid under the phone |
+  | `prefers-reduced-motion` | Same layout as above, held on stage 0, with no pin |
 
-**Purpose.** Shows what a week in the app's generated skincare plan looks like.
+- **Data source.** `HERO`, `HERO_CLOSE` in `src/lib/site.ts`; `GROUP_LABELS`, `CARD_GROUPS` in
+  `Hero.tsx`; `HERO_FILM` in `src/lib/media.ts` (`https://media.skintrix360.ai/Model_02.mp4`).
+- `TabletHero` is exported from `Hero.tsx` but nothing uses it.
 
-- **Header:** label "My Skincare Plan & Calendar", heading "One scan becomes your whole week.", and
-  the lead "SkinTrix reads your skin, writes a plan from it, then places every step on your
-  calendar — routines, supplements, treatments and daily habits."
-- **Flow strip:** "You scan your skin (One photo)" → "We write your plan (Routines, supplements,
-  habits)" → "It lands on your calendar (Every day, at the right time)".
-- **Week strip:** the visitor's **real current week** (Sunday to Saturday), with the month label
-  (for example "December '26"), the selected weekday, and up to 5 coloured dots per day.
-  - **‹ / ›** buttons: previous / next week.
-  - **Today** button: jumps back to the current week and today.
-  - **Day buttons:** select a day. Arrow keys, Home and End move focus between days.
-- **Agenda:** the selected day's heading (for example "Wednesday, December 10"), "N events", and
-  the list of events with type, time and "Daily"/"Weekly".
-- **Footer note:** "Every day is different. Tap any step in the app to see **what's in it and why
-  it's there**." and "Example week. Yours is generated from your own scan. Not medical advice."
+#### 2. What it does (`#what`)
 
-**How the data works** (`skin-plan/calendar-data.ts`). The events are keyed by **weekday**
-(`date.getDay()`), not by date, so every Monday shows the same Monday plan and the calendar never
-runs out of data. Every day has:
+- **Content.** Portrait `/image.jpg` with two pins, **Texture** and **Hydration**. Heading "Your skin
+  tells / a story." Lead "SkinTrix helps you read it. A single photograph reveals patterns the
+  eye cannot track — and turns them into a clear picture of your skin health." A
+  "SkinTrix**360**" wordmark. Three points: **01 Analyze**, **02 Track**, **03 Understand**, each
+  with one sentence.
+- **Behaviour.** The image zooms out slightly and the pins fade in as it scrolls through. The
+  rule and wordmark animate as the panel arrives. On screens 768px and narrower the photo goes
+  under the text, with the pin positions recalculated.
+- **Data source.** `WHAT` in `src/lib/site.ts`; `READS` (pin positions) in `WhatItDoes.tsx`.
 
-- Morning Skincare Routine at 7:00 AM and Evening Skincare Routine at 9:00 PM.
-- One supplement: collagen, lutein, or omega-3.
-- One lifestyle reminder: hydration, sun, nutrition, eye care, or sleep.
-- On Sun, Tue, Thu and Fri, one treatment: eye mask, salicylic acid, retinaldehyde, or PHA mask.
+#### 3. How it works (`#how-it-works`)
 
-The five event types have fixed colours and icons (`TYPES`). Date helpers are in `skin-plan/week.ts`.
-State is held only in React. Nothing is saved, and reloading resets to today.
+- **Content.** Label "How it works". Heading "From one photo to a plan you can follow." Lead "From a
+  quick skin scan to personalized insights, get a clearer understanding of your skin and what it
+  needs." Three phone screenshots in a fan. Three cards:
+  - **01 Scan**: an animated scan of a face (`/image-3.webp`) in an oval, with a sweep line and
+    9 scan points.
+  - **02 Analyze**: two drifting rows of 12 concern chips (Acne, Pigmentation, Redness, Wrinkles,
+    Pores, Skin texture, Hydration, Skin type, Sebum, UV-related damage, Skin aging, Elasticity).
+  - **03 Follow Your Progress**: an SVG line chart of **sample** scores (5 Apr → 6 Aug) that draws
+    itself.
+- **Data source.** `STEPS`, `CONCERNS`, `SCAN_POINTS`, `PROGRESS_SCORES`, local to `HowItWorks.tsx`.
 
-### 8.6 Professional consultation (`#consultation`)
+#### 4. UV Index (`#uv-index`)
 
-- **Header:** label "Professional consultation", heading "The AI reads your skin. A professional
-  helps you act on it.", and the lead "Most skin apps hand you a score and stop there. SkinTrix 360
-  also connects you with qualified professionals — so what the analysis finds turns into something
-  you can do."
-- **Bento grid** (`ui/bento-grid.tsx`) of six cards:
-  - "Consultation inside the app": "Ask a qualified professional about your results without leaving
-    SkinTrix 360."
-  - A large photo card (`/skin.webp`): "More than AI. Professional care when you need it." It has
-    three small avatar photos (loaded from **images.unsplash.com**, with initials as fallback) and
-    the text "Qualified professionals, reachable in-app".
-  - "What you get" with the badges AI-powered · Professional consultation · Unbiased reading.
-  - "Small changes, big impact on your skin."
-  - "**35+** skin parameters in a single scan", followed by 8 parameter chips.
-  - "Explained in plain language".
-- **Footnote:** "Available to SkinTrix 360 users."
-- No buttons or links.
+- **Content.** Label "UV Index · In the app". Heading "Your skin does not live in a lab. Neither
+  should your advice." A sample card for **Cairo**: UV **4.4 Moderate**, "Max today: 9.5", a scale
+  bar, the advice "SPF 30+ recommended. Seek shade during midday." and the note "Live UV data in
+  the app. Cairo shown as an example." A five-row "What the app tells you to wear" list: 0–2 Low
+  (No SPF needed) · 3–5 Moderate (SPF 30+, reapply midday) · 6–7 High (SPF 50, hat, shade 11–3) ·
+  8–10 Very high (SPF 50+, avoid midday sun) · 11+ Extreme (Stay indoors 11–4). The current band
+  is highlighted.
+- **Behaviour.** The number fades in and the marker slides to its position once 35% of the card is
+  visible (IntersectionObserver).
+- **Data source.** The constants `UV` and `BANDS` in `UvIndex.tsx`. The code comment confirms: no
+  geolocation, no network request, no clock.
 
-### 8.7 Product compatibility (`#compatibility`)
+#### 5. My Skincare Plan & Calendar (`#skin-plan`)
 
-- **Left column** (sticky on screens 1024px and wider): label "Product Compatibility · In the app",
-  heading "The same product. Three different answers.", and an explanation that the app checks a
-  product against *your* skin analysis. It lists three input methods: 01 Scan the barcode, 02 Upload
-  from your library, 03 Type the product name.
-- **Right column:** three example verdict cards, each labelled "Example product · brand not shown":
+- **Content.** Label "My Skincare Plan & Calendar". Heading "One scan becomes your whole week."
+  A three-step flow (scan → plan → calendar). A week strip for the **visitor's real current
+  week**, with an agenda for the selected day, a hint line, and the note "Example week. Yours is
+  generated from your own scan. Not medical advice."
+- **Behaviour.** **‹ / ›** change the week. **Today** returns to the current week. Day buttons
+  select a day (`aria-pressed`), and ArrowLeft/ArrowRight/Home/End move focus between days. Each
+  day shows up to 5 coloured event dots. The agenda shows "N events" plus each event's name, type,
+  time and recurrence.
+- **Data source.** `src/components/sections/skin-plan/calendar-data.ts`. Events are keyed by
+  **weekday** (`getDay()`): every day has a 7:00 AM morning routine and a 9:00 PM evening routine,
+  one supplement and one lifestyle reminder. Sun, Tue, Thu and Fri also get one treatment. Date
+  formatting is in `skin-plan/week.ts`.
+
+#### 6. Professional consultation (`#consultation`)
+
+- **Content.** Label "Professional consultation". Heading "The AI reads your skin. A professional
+  helps you act on it." A bento grid of six cards: "Consultation inside the app"; a photo card
+  (`/skin.webp`) "More than AI. Professional care when you need it." with three avatar photos;
+  "What you get" (badges: AI-powered, Professional consultation, Unbiased reading); "Small
+  changes, big impact on your skin."; "**35+** skin parameters in a single scan" with 8 chips;
+  "Explained in plain language". Footnote: "Available to SkinTrix 360 users."
+- **Data source.** Local to `Consultation.tsx`. The avatars load from `images.unsplash.com`, with
+  initials SK / AM / LR as fallback.
+
+#### 7. Product compatibility (`#compatibility`)
+
+- **Content.** Label "Product Compatibility · In the app". Heading "The same product. Three
+  different answers." An explanation. Three input methods (01 Scan the barcode, 02 Upload from
+  your library, 03 Type the product name). Three example verdict cards ("Example product · brand
+  not shown"):
 
   | Verdict | Product | Fit | Chips |
   | --- | --- | --- | --- |
-  | Good match | Niacinamide 10% + Zinc 1% Serum | 92% | Oil control, Pigmentation, Enlarged pores |
-  | Use with care | Retinol 0.5% Night Cream | 54% | Start twice weekly, Pair with moisturiser, Avoid with acids |
-  | Not for you | Denatured Alcohol Toner | 11% | Strips the barrier, Increases redness |
+  | Good match | Niacinamide 10% + Zinc 1% Serum | 92% fit | Oil control · Pigmentation · Enlarged pores |
+  | Use with care | Retinol 0.5% Night Cream | 54% fit | Start twice weekly · Pair with moisturiser · Avoid with acids |
+  | Not for you | Denatured Alcohol Toner | 11% fit | Strips the barrier · Increases redness |
 
-- The data is `VERDICTS` and `INPUTS` in `ui/compatibility-verdicts.tsx`. `Compatibility.tsx` is
-  only the section wrapper.
-- No buttons or links. The section uses `overflow: clip` (not `hidden`) on purpose, so the sticky
-  column keeps working.
+- **Behaviour.** The left column is `position: sticky` (top 96px) on screens 1024px and wider.
+- **Data source.** `INPUTS`, `VERDICTS` in `src/components/ui/compatibility-verdicts.tsx`.
 
-### 8.8 Pricing (`#pricing`)
+#### 8. Pricing (`#pricing`)
 
-- **Header:** label "Subscriptions", heading "AI-Powered Skin Intelligence Platform.", and "Every
-  plan unlocks all features. The only difference is how many tokens you get per month."
-- **Monthly / Yearly switch:** a button with `role="switch"`. It is labelled "Save up to 17%".
-  Toggling swaps the prices with a short fade.
-- **Token costs** (the same in every plan): AI Skin Analysis = 2 tokens · Skincare Plan = 4 tokens ·
-  Compatibility Check = 4 tokens · Expert Consultation = 3 tokens. Below them: "Bonus tokens from
-  referrals and promo codes are permanent — they never expire or reset."
-- **Plans** (USD, hard-coded in `PRICING`/`PLANS`):
+- **Content.** Label "Subscriptions". Heading "AI-Powered Skin Intelligence Platform." Then
+  "Every plan unlocks all features. The only difference is how many tokens you get per month."
+  - **Toggle:** Monthly ⇄ Yearly ("Save up to 17%").
+  - **Token costs:** AI Skin Analysis 2 · Skincare Plan 4 · Compatibility Check 4 · Expert
+    Consultation 3. Note: "Bonus tokens from referrals and promo codes are permanent — they never
+    expire or reset."
+  - **Plans:**
 
-  | Plan | Monthly | Yearly (per month) | Billed yearly | Tokens | Button |
-  | --- | --- | --- | --- | --- | --- |
-  | Free | $0 | $0 | — | 5 / month | Get started free |
-  | Plus | $15.00 | $12.42 | $149.00 | 20 / month | Get Plus |
-  | **Pro** ("Most popular") | $49.00 | $41.58 | $499.00 | 65 / month | Get Pro |
-  | Unlimited | $199.00 | $166.58 | $1,999.00 | Unlimited | Get Unlimited |
+    | Plan | Monthly | Yearly per month | Billed yearly | Tokens | Button |
+    | --- | --- | --- | --- | --- | --- |
+    | Free | $0 | $0 | — | 5 tokens / month | Get started free |
+    | Plus | $15.00 | $12.42 | $149.00 | 20 tokens / month | Get Plus |
+    | Pro ("Most popular") | $49.00 | $41.58 | $499.00 | 65 tokens / month | Get Pro |
+    | Unlimited | $199.00 | $166.58 | $1,999.00 | Unlimited tokens | Get Unlimited |
 
-  Every card lists the same 7 features: AI skin analysis with scored concerns · Personalized
-  skincare plan generator · Product ingredient compatibility checker · Expert consultation booking ·
-  PDF report export + shareable link · Progress tracking across scans · Calendar reminders for your
-  routine.
-- **All four plan buttons open the Apple App Store** (`SITE.appStoreUrl`) in a new tab. There is
-  no Google Play option here and no checkout on the website.
-- **Trust row:** Secure payment ("Powered by Stripe. We never see your card details.") · Cancel
-  anytime · Instant access · Earn free tokens. These describe the **app's** billing. The website
-  has no Stripe code.
-- Yearly prices are stored as written, not calculated. When prices change, update `monthly`,
-  `yearlyPerMonth` and `billedYearly` together.
+  - **Features on every card:** AI skin analysis with scored concerns · Personalized skincare plan
+    generator · Product ingredient compatibility checker · Expert consultation booking · PDF report
+    export + shareable link · Progress tracking across scans · Calendar reminders for your
+    routine.
+  - **Trust row:** Secure payment ("Powered by Stripe. We never see your card details.") · Cancel
+    anytime · Instant access · Earn free tokens.
+- **Behaviour.** The toggle (`role="switch"`) swaps the prices with a fade. **All four plan
+  buttons open the App Store URL in a new tab.** There is no checkout on the website.
+- **Data source.** `PRICING`, `PLANS`, `TOKEN_COSTS`, `FEATURES`, `TRUST` in `Pricing.tsx`. Yearly
+  figures are stored as written, not calculated.
 
-### 8.9 FAQ (`#faq`)
+#### 9. FAQ (`#faq`)
 
-- **Heading:** "FAQ", followed by "Everything you need to know about AI-powered skin intelligence."
-- **Accordion** of 5 questions. Clicking a question opens it and closes any other. The `+` icon
-  rotates into a `×`.
-  1. What is SkinTrix 360?
-  2. How does SkinTrix work?
-  3. What can SkinTrix analyze? (answer says "15+ skin parameters")
-  4. Can I track my skin over time?
-  5. Is SkinTrix designed for clinics? (answer: yes, for dermatologists, aesthetic clinics and other professionals)
-- The questions and answers are `DEFAULT_ITEMS` in `Faq.tsx`. The component also accepts an
-  `items` prop.
-- Accessibility: each question is a `<button aria-expanded aria-controls>`, and each answer is a
-  `role="region"` that is `inert` while closed.
+- **Content.** "FAQ" and "Everything you need to know about AI-powered skin intelligence." Five
+  questions: What is SkinTrix 360? · How does SkinTrix work? · What can SkinTrix analyze? ("15+
+  skin parameters …") · Can I track my skin over time? · Is SkinTrix designed for clinics?
+- **Behaviour.** An accordion: one item open at a time, the `+` icon rotates to `×`, and the panel
+  animates `grid-template-rows`.
+- **Data source.** `DEFAULT_ITEMS` in `Faq.tsx`. The component also accepts an `items` prop.
 
-### 8.10 Fit Score / Download (`#download`)
+#### 10. Fit Score / Download (`#download`)
 
-This is the target of every "Download" and "Get Started" button on the page.
+- **Content.** A phone film, two rows of drifting concern cards, the heading "Check cosmetics' fit
+  with no brand affiliation", and **App Store** and **Google Play** buttons.
+- **Behaviour.** The video plays only while 15% or more of the section is visible, and stays
+  paused with reduced motion. It plays the WebM, which has a transparent background, or falls back
+  to an MP4 hosted on R2, which has a white background. The store buttons try `/badges/*.svg`
+  images; **those files do not exist**, so they show an icon-and-text fallback (see L.4).
+- **Data source.** `DEFAULT_ITEMS` in `FitScoreSection.tsx`; `FIT_FILM_WEBM`, `FIT_FILM_MP4`,
+  `FIT_POSTER` in `lib/media.ts`; store URLs from `SITE`.
 
-- **Film:** a phone video that plays only while the section is on screen, and stays paused with
-  reduced motion. Browsers that support transparent video play `/skintrix-phone-v3.webm`. Others
-  fall back to the MP4 from `media.skintrix360.ai`, which has a white background. Poster image:
-  `/skintrix-phone-v3-poster.png`.
-- **Behind the film:** two rows of skin-concern cards drifting in opposite directions.
-- **Heading:** "Check cosmetics' fit with no brand affiliation".
-- **Store buttons** (new tab):
-  - App Store → `https://apps.apple.com/tr/app/skintrix-360/id6761331748`
-  - Google Play → `https://play.google.com/store/apps/details?id=com.skintrix`
+### C.3 Legal pages
 
-  Each button first tries to load a badge image (`/badges/app-store.svg`, `/badges/google-play.svg`).
-  **These files don't exist** in `public/`, so the image fails and the button falls back to an
-  icon plus text ("Download on the App Store" / "GET IT ON Google Play"). See §22.
+**`/privacy-policy`** (`src/pages/PrivacyPolicy.tsx`). Effective date "11 May 2026" (`EFFECTIVE_DATE`).
+It has 14 numbered sections: Who this applies to · Data controller & contact · Information we
+collect · Face Data & AI Processing · How we use your information · Legal bases (EEA/UK/Switzerland) ·
+How we share information · Retention · Your rights & choices · U.S. state privacy rights ·
+International transfers · Security · Changes to this policy · Contact. It describes the **app's**
+processing: Firebase/Google/Apple sign-in, facial images sent to OpenAI, optional location, and
+the API at `app.skintrix360.com`. None of this runs on the website.
 
----
+**`/delete-account`** (`src/pages/DeleteAccount.tsx`). "Last updated: 28 April 2026". It is
+instructions only, with **no form or button that deletes anything**. It covers a 15-day grace
+period, the in-app steps (Profile → Delete account → confirm with display name or email → email
+confirmation), an email-support fallback with identity verification, what is deleted or kept, and
+a link to the Privacy Policy.
 
-## 9. The legal pages
+Both pages use the `.legal-doc` styles in `index.css`: left-aligned text, a 760px measure, and the
+same navbar and footer as the landing page.
 
-Both pages share the site's navbar and footer. They use the `.legal-doc` styles: left-aligned
-text, 760px wide, and larger body text than the landing page. The wording is supplied legal copy,
-and the code comments ask that it be reproduced exactly. Each page defines a `CONTACT_EMAIL`
-constant at the top of its file and uses it in `mailto:` links. Change the address there.
+### C.4 Shared components
 
-### 9.1 Privacy Policy (`/privacy-policy`, `src/pages/PrivacyPolicy.tsx`)
-
-Effective date **11 May 2026** (`EFFECTIVE_DATE` constant). It describes how **Alfa Line Digital**
-handles data in the **mobile app**. Its 14 sections:
-
-1. Who this applies to
-2. Data controller & contact
-3. Information we collect: account/sign-in data (phone codes, Google/Apple sign-in, Firebase
-   Authentication), profile data, facial images, analysis results, optional location for UV,
-   consultation and care-plan data, notifications, device/technical data, and API traffic to
-   `app.skintrix360.com`
-4. Face Data & AI Processing: images are sent to **OpenAI** for analysis and kept until the user
-   deletes the analysis or the account. They are not used for training or advertising.
-5. How we use your information
-6. Legal bases (EEA/UK/Switzerland)
-7. How we share information. It states that personal information is not sold.
-8. Retention
-9. Your rights & choices
-10. U.S. state privacy rights
-11. International transfers
-12. Security
-13. Changes to this policy
-14. Contact
-
-None of the processing described here happens on the website. This document records what the
-policy says, for context only.
-
-### 9.2 Delete account (`/delete-account`, `src/pages/DeleteAccount.tsx`)
-
-"Last updated: 28 April 2026". The page has **no form and no delete button**. It explains:
-
-- **A 15-day grace period** after requesting deletion, which can be cancelled from the
-  confirmation email or by signing in again.
-- **In-app steps:** open the app → Profile → Delete account → confirm by typing your display name
-  or email → check the confirmation email.
-- **No access to the app?** Email support (the `mailto:` link) from the registered address.
-  Alfa Line Digital verifies identity first.
-- **What gets deleted:** account and profile data, after the grace period. Some data may be kept
-  where the law requires it. Uninstalling the app does not delete the account.
-- A link to the Privacy Policy.
-
----
-
-## 10. Every link and button
-
-| Where | Label | Goes to | Opens |
+| Component | File | Used on | Description |
 | --- | --- | --- | --- |
-| Navbar | Logo | `#` on `/`, `/` elsewhere | same tab |
-| Navbar | Get Started | `#download` on `/`, `/#download` elsewhere | same tab |
-| Keyboard only | Skip to content | `#main` | same tab |
-| Hero (stage 0) | Download the App | `#download` | same tab |
-| Hero (stage 0) | Scan your skin | `#how-it-works` | same tab |
-| Hero (stage 4) | Download the App | `#download` | same tab |
-| Skin plan | ‹ / › / Today / day buttons | In-page state only | — |
-| Pricing | Monthly ⇄ Yearly switch | In-page state only | — |
-| Pricing | Get started free / Get Plus / Get Pro / Get Unlimited | App Store URL | new tab |
-| FAQ | Each question | Opens/closes its answer | — |
-| Download section | App Store | App Store URL | new tab |
-| Download section | Google Play | Google Play URL | new tab |
-| Footer | Logo | `/` | same tab |
-| Footer | Instagram / TikTok / Facebook | Social profiles (§7.4) | new tab |
-| Footer | Snapchat / X | `#` (placeholder) | new tab (opens the same page again) |
-| Footer | Delete account | `/delete-account` | same tab |
-| Footer | Privacy Policy | `/privacy-policy` | same tab |
-| Legal pages | Support email | `mailto:` the page's `CONTACT_EMAIL` | email client |
-| Delete account page | Privacy Policy | `/privacy-policy` | same tab |
+| Skip link | `App.tsx` | All pages | "Skip to content" → `#main`, visible on keyboard focus |
+| Preloader | `layout/Preloader.tsx` | All pages (first paint) | Logo curtain. It waits for `/mockup.png`, fonts and a 500ms minimum, and always lifts after 5 s. Locks scroll and announces "Loading SkinTrix360". |
+| Navbar | `layout/Navbar.tsx` | All pages | Fixed, 72px tall, turns into blurred glass after 16px of scroll. Logo (`#` on `/`, `/` elsewhere) and a **Get Started** button (`#download` on `/`, `/#download` elsewhere). No menu: the same bar is used at every screen size. |
+| ScrollProgress | `layout/ScrollProgress.tsx` | All pages | A 2px gradient bar at the top that follows scroll progress |
+| Footer | `layout/Footer.tsx` | All pages | Logo, a wave-animated tagline "AI-powered skin intelligence. No brand affiliation, ever.", 5 social links, "© 2026 SkinTrix360. All rights reserved.", Delete account and Privacy Policy links, and a canvas "SKINTRIX 360" flickering wordmark |
+| Modals / dialogs | — | — | **Not identified in the source code** (none exist) |
 
-The store URLs are defined once, in `src/lib/site.ts` → `SITE.appStoreUrl` / `SITE.playStoreUrl`.
-They also appear in the JSON-LD block in `index.html`. Update both if they change.
+**How the footer reveal works.** `<footer>` reserves `--footer-h` of space, set on itself as
+`min(760px, 88svh)`, or 820px from 769px wide and 880px from 1025px. It clips itself with
+`clip-path`, and its content is a `position: fixed` layer at the bottom of the viewport. As the
+last section scrolls away, the footer appears to be uncovered. This breaks if **any ancestor**
+gets `transform`, `filter`, `perspective`, `backdrop-filter`, `will-change`, `contain`,
+`overflow: hidden` or `overflow-x: clip` (documented in `App.tsx`).
 
 ---
 
-## 11. Forms, email, APIs and backend
+## D. Features & Functionality
 
-All of the following was checked in the code. Every item is **absent**:
-
-| Capability | Status | What exists instead |
+| Feature | Status | How it works / where |
 | --- | --- | --- |
-| Backend / server code | None | `serve` only sends the static files in `dist/` |
-| API endpoints (exposed) | None | — |
-| API calls (consumed) | None. There is no `fetch`, XMLHttpRequest or axios anywhere in `src/`. | Static assets, videos, Unsplash images |
-| Database / storage | None. No `localStorage` or `sessionStorage` either. | Hard-coded constants in the source |
-| Forms / user input | None. The only inputs are buttons that change on-page state. | — |
-| Email sending / workflows | None | `mailto:` links on the legal pages open the visitor's own email app |
-| Sign-in / accounts / sessions | None | Done in the mobile app |
-| Payments | None | Pricing buttons link to the App Store. Billing happens in the app. |
-| Cookies | None set by the site's code | See the GTM note in §12 |
-
-To add any of these (for example a contact form), you would need a backend or a third-party form
-service. Nothing for it exists yet.
-
----
-
-## 12. External services and integrations
-
-| Service | Used by | Purpose | If it is down |
-| --- | --- | --- | --- |
-| `media.skintrix360.ai` (Cloudflare R2) | `src/lib/media.ts`, `index.html` preconnect | Hero background film `Model_02.mp4`, download-section MP4 fallback `skintrix-phone-v3.mp4` | Hero shows no film. Download section shows the poster or the WebM only. |
-| `images.unsplash.com` | `sections/Consultation.tsx` | Three 96×96 avatar photos | Avatars show initials (SK, AM, LR) |
-| Apple App Store / Google Play | `site.ts`, `index.html` | Outbound download links | — |
-| Instagram, TikTok, Facebook | `Footer.tsx` | Outbound social links | — |
-| Nunito font | bundled from npm | Typeface. No external font CDN. | — |
-
-**Analytics.** The committed code has **no analytics or tag manager**. When this document was
-written, the local working copy of `index.html` had an **uncommitted** Google Tag Manager snippet
-(a `<head>` script plus a `<noscript>` iframe). If that change is committed and deployed, GTM can
-load third-party tags such as analytics, which may need cookie consent (§20).
-
-`src/lib/media.ts` also defines `DETAIL_FILM` (`Model_03.mp4`), but only the retired `DetailsVideo`
-section uses it. Its `APP_FILM` slots are all empty. While a slot is empty, the device in that
-spot shows a mock screen instead of a video.
+| Path routing (3 routes + fallback to landing) | Implemented | `App.tsx` `ROUTES` |
+| Anchor navigation (`#download`, `#how-it-works`) | Implemented | Native fragments. On load, `App.tsx` re-aligns to the hash whenever page height changes, for up to 6 s or until the user interacts. Navbar and legal pages use `/#download`. |
+| Desktop / tablet / mobile navigation | Implemented (minimal) | The same Logo + Get Started bar at every screen size. A mobile menu or hamburger is **not implemented** because there are no other nav items. |
+| Responsive layouts | Implemented | Breakpoints 601 / 769 / 1025 / 1281px. The hero has separate desktop, tablet-fit and phone compositions. |
+| Forms / input validation | Not implemented | No `<form>`, `<textarea>` or `<select>` in `src/`. The only `<input>` is a range slider in the retired, unrendered `Tracking.tsx`. |
+| Search / filters | Not implemented | — |
+| Pricing monthly/yearly toggle | Implemented | `Pricing.tsx` local state |
+| FAQ accordion | Implemented | `Faq.tsx` |
+| Calendar week browsing / day selection | Implemented | `skin-plan/` |
+| Authentication / user management | Not implemented (website) | Exists only in the mobile app, per the legal copy |
+| API integrations | Not implemented | No `fetch`, XHR, axios or WebSocket in `src/` |
+| Payments | Not implemented (website) | Pricing buttons link to the App Store |
+| App download links | Implemented | `SITE.appStoreUrl`, `SITE.playStoreUrl` |
+| Store badge images | Partially implemented | The images are missing, and a text fallback renders (`FitScoreSection.tsx`) |
+| Social links | Partially implemented | Instagram, TikTok and Facebook are live. Snapchat and X are `#`. |
+| App-capture videos in devices | Not implemented | `APP_FILM` entries in `lib/media.ts` are empty strings |
+| Scroll-pinned hero storytelling | Implemented | GSAP ScrollTrigger, `Hero.tsx` |
+| Word-by-word heading reveals | Implemented | `hooks/useTextReveal.ts` |
+| Fade/slide reveals, phone fan, chart drawing | Implemented | Framer Motion (`lib/motion.ts`, `ui/Reveal.tsx`) |
+| Marquees, scan sweep, wave tagline, flickering wordmark | Implemented | CSS keyframes in `index.css`; canvas in `ui/FlickeringGrid.tsx` |
+| Footer reveal | Implemented | `layout/Footer.tsx` |
+| Off-screen animation pausing | Implemented | `hooks/useIdleOffscreenAnimation.ts` |
+| Reduced-motion support | Implemented | `prefers-reduced-motion` checks in Hero, Preloader, Pricing, HowItWorks, UvIndex, FitScoreSection, ScrollProgress, WhatItDoes; `motion-reduce:` classes |
+| Accessibility | Implemented | Skip link, `<section aria-labelledby>`, real `<button>`s with `aria-expanded` / `aria-pressed` / `role="switch"`, `inert` closed FAQ panels, keyboard navigation in the week strip, `aria-live` agenda and preloader, decorative elements `aria-hidden`, information never conveyed by colour alone |
+| `?hero-debug` on-device readout | Implemented | `Hero.tsx` (`HERO_DEBUG`) |
+| Analytics / tracking | Not implemented (committed) | See H.5 for the uncommitted GTM change |
+| Cookie consent | Not implemented | — |
+| Internationalisation | Not implemented | English only (`<html lang="en">`) |
 
 ---
 
-## 13. Where to change things (content map)
+## E. Forms & Email Configuration
 
-| To change… | Edit |
+### E.1 Result of the form audit
+
+**The website has no forms.** These searches over `src/`, `index.html` and the preview HTML files
+found nothing:
+
+| Searched for | Found |
 | --- | --- |
-| Page `<title>`, description, social preview, canonical URL, structured data, favicons | `index.html` |
-| App Store / Google Play URLs | `src/lib/site.ts` (`SITE`) **and** the JSON-LD in `index.html` |
-| Hero headline, lead, button labels, closing message | `src/lib/site.ts` (`HERO`, `HERO_CLOSE`) |
-| Hero stage labels and cards | `src/components/sections/Hero.tsx` (`GROUP_LABELS`, `CARD_GROUPS`) |
-| Hero background film / download film | `src/lib/media.ts` |
-| "What it does" copy | `src/lib/site.ts` (`WHAT`) |
-| How it works copy, concern chips, sample chart | `src/components/sections/HowItWorks.tsx` |
-| UV sample reading and advice table | `src/components/sections/UvIndex.tsx` (`UV`, `BANDS`) |
-| Calendar text and events | `src/components/sections/skin-plan/calendar-data.ts` (`COPY`, `ALLOCATION`, …) |
-| Consultation cards | `src/components/sections/Consultation.tsx` |
-| Compatibility examples | `src/components/ui/compatibility-verdicts.tsx` |
-| Prices, plans, token costs, features, trust row | `src/components/sections/Pricing.tsx` |
-| FAQ | `src/components/sections/Faq.tsx` (`DEFAULT_ITEMS`) |
-| Download heading / drifting concern cards | `src/components/sections/FitScoreSection.tsx` |
-| Social links, footer tagline, copyright, legal links | `src/components/layout/Footer.tsx` |
-| Navbar button | `src/components/layout/Navbar.tsx` |
-| Privacy Policy text, effective date, contact email | `src/pages/PrivacyPolicy.tsx` |
-| Delete-account text, contact email | `src/pages/DeleteAccount.tsx` |
-| Section order / adding or removing a section | `Landing` in `src/App.tsx` |
-| Colours, type sizes, spacing, keyframes | `src/styles/index.css` |
-| Images | `public/` (referenced as `/filename`) |
+| `<form`, `onSubmit`, `<textarea`, `<select` | 0 |
+| `<input` | 1. It is a `type="range"` comparison slider in the **retired** `src/components/sections/Tracking.tsx`, which is not rendered and submits nothing. |
+| `fetch(`, `XMLHttpRequest`, `axios`, `navigator.sendBeacon` | 0 |
+| `import.meta.env`, `process.env` | 0 |
+| Email/SMTP libraries (nodemailer, EmailJS, SendGrid, Resend, Formspree, …) in `package.json` | 0 |
+| CAPTCHA or honeypot code | 0 |
 
-`site.ts` also exports `NAV_LINKS`, `STEPS`, `JOURNEY`, `PRODUCT`, `REASONS`, `FINAL_CTA` and
-`SITE.contactUrl`. **None of these are shown on the live site.** Editing them changes nothing
-visible.
+So for every item this specification asks about (fields, client/server validation, endpoint,
+storage, SMTP provider, From/To/Reply-To/CC/BCC, subject, template, confirmation email, spam
+protection, status codes, env vars), the answer is the same: **Not identified in the source code,
+because no form exists.**
 
----
+- **Backend endpoints not used by any form:** none. There are no backend endpoints (see F).
+- **Forms that do not reach a backend:** none, because there are no forms.
 
-## 14. Styling and design system
+### E.2 Email contact (the only "email" feature)
 
-- **Tailwind CSS v4** is imported at the top of `src/styles/index.css` (`@import 'tailwindcss'`),
-  and there is no `tailwind.config.js`. Theme values and custom keyframes (`drift-left`,
-  `drift-right`, scan animations, …) are declared in CSS with `@theme`. Custom utilities such as
-  `shell`, `section-y`, `text-section` and `text-eyebrow` are declared with `@utility`.
-- **Design tokens** are CSS variables in `index.css`: text colours (`--text-heading`, `--text-body`,
-  `--text-muted`, `--text-accent`), page ground (`--page`, `#F5F6FD`), accent teal, and others.
-  Some sections declare their own scoped tokens. For example, `.compat-scope` holds the
-  compatibility verdict colours, and the pricing and skin-plan classes are prefixed `pr-` and `sp-`.
-- **Type roles** are classes rather than ad-hoc sizes: `.type-h2` (40px section titles), `.type-h3`,
-  `.type-card-title`, `.type-body`, `.type-lead`, `.type-small`, `.type-legal`, `.text-section`,
-  `.text-statement`, `.text-eyebrow`.
-- **Layout helpers:** `.shell` is the page container (max-width 76rem, side padding of 24px rising to
-  40px from 768px), `.section-y` sets vertical section padding, and `.section-head` is the centred
-  section intro.
-- **Breakpoints:** much of the code uses explicit `min-[769px]` / `min-[1025px]` / `max-[768px]`
-  variants instead of Tailwind's `md:` / `lg:` (768/1024), so that the "≤ 768" and "≤ 1024" tiers are
-  exact.
-- **Buttons:** `ui/Button.tsx` renders links (`<a>`) styled as "glossy" buttons, with `primary`,
-  `secondary` and `quiet` variants and `md`/`lg` sizes.
-- **Accessibility conventions:** sections are `<section aria-labelledby>`, decorative graphics are
-  `aria-hidden`, and colour is never the only signal (for example, UV severity also uses words).
-  Reduced motion is respected throughout.
+The two legal pages each contain `mailto:` links built from a constant at the top of the file:
 
----
+| File | Constant | Recipient | Where it appears |
+| --- | --- | --- | --- |
+| `src/pages/PrivacyPolicy.tsx` | `CONTACT_EMAIL` | `info@alfalinedigital.com` | "Data controller & contact", "Your rights & choices", "U.S. state privacy rights", "Contact" |
+| `src/pages/DeleteAccount.tsx` | `CONTACT_EMAIL` | `info@alfalinedigital.com` | "If you cannot access the App" |
 
-## 15. Animation and scrolling system
+No subject, body, CC or BCC is pre-filled (the link is a bare `mailto:<address>`).
 
-The page scrolls **natively**. There is no smooth-scroll library and no `scroll-behavior: smooth`.
-These pieces cooperate:
+**Flow:**
 
-| Piece | Where | What it does |
-| --- | --- | --- |
-| Framer Motion `LazyMotion` | `App.tsx` | Must wrap the whole app, or every `whileInView` reveal stays invisible (opacity 0). The code uses the lightweight `m.*` components, and `strict` mode makes it an error to use `motion.*`. |
-| Motion presets | `lib/motion.ts` | One easing curve (`EASE`) and one viewport trigger (`VIEWPORT`) for consistent reveals |
-| GSAP + ScrollTrigger | `lib/gsap.ts` | The single GSAP instance. `ignoreMobileResize: true` stops phone address-bar changes from re-measuring. Loaded with dynamic `import()`. |
-| Hero pin | `Hero.tsx` (`createHeroPin`) | Pins the hero and maps scroll progress to stages 0–4 |
-| `requestScrollRefresh()` | `lib/scrollRefresh.ts` | **The only approved way** to re-measure ScrollTrigger. It merges repeated requests and waits until scrolling has been still for 220ms, so the page never changes length under the visitor's finger. |
-| `readSvh()` | `lib/scrollRefresh.ts` | Measures `100svh` in pixels, a height that doesn't jump when the address bar hides |
-| `useScrollRefresh` | `hooks/useScrollRefresh.ts`, used in `App` | Requests a re-measure after fonts load, after a real resize (width or svh changed), and when the page width changes (for example when a scrollbar appears) |
-| `lazySection` | `lib/lazySection.tsx` | Loads a section chunk and requests a re-measure once it mounts |
-| `useTextReveal` | `hooks/useTextReveal.ts` | Splits a heading into words and reveals them one by one (hand-written; GSAP SplitText is not installed) |
-| `useIdleOffscreenAnimation` | `hooks/useIdleOffscreenAnimation.ts`, used in `App` | Pauses CSS animations in sections that are off screen, to save battery and CPU on phones |
-
-**Rule of thumb:** after anything that changes page height (adding a section, loading content),
-call `requestScrollRefresh()`. Never call `ScrollTrigger.refresh()` directly.
-
----
-
-## 16. Configuration and environment variables
-
-The application reads **no environment variables**: there is no `import.meta.env` or `process.env`
-in `src/`, and there are no `.env` files. All configuration is in code (`src/lib/site.ts`,
-`src/lib/media.ts`, `index.html`).
-
-| Variable | Used by | Purpose |
-| --- | --- | --- |
-| `PORT` | `npm start` | Port for the production server. Defaults to `8080`. Railway sets it automatically. |
-
-Build configuration:
-
-- `vite.config.ts`: React and Tailwind plugins, `@` → `src` alias, `build.target: 'es2022'`.
-  Only `index.html` is a build entry, so the preview HTML files are not built.
-- `tsconfig.app.json`: strict mode, `noUnusedLocals`, `noUnusedParameters`, `@/*` path alias.
-- `.oxlintrc.json`: `react/rules-of-hooks` = error, `react/only-export-components` = warn.
-
-If you ever add `VITE_*` variables, Vite copies them **into the public JavaScript** at build time.
-Never put secrets in them.
-
----
-
-## 17. Local setup and commands
-
-**You need** Node.js **22.12.0 or newer** and npm. No accounts, keys or other services are needed.
-
-```bash
-git clone https://github.com/everlast-software-development/skintrix-360-website.git
-cd skintrix-360-website
-npm ci              # install exact versions from package-lock.json
-npm run dev         # http://localhost:5173 (Vite's default port)
+```
+Visitor clicks the address
+   │
+   ▼
+Browser handles the mailto: URL ──► Opens the visitor's default email app with To = CONTACT_EMAIL
+   │                                (if no email app is configured, the OS shows its own prompt or nothing happens)
+   ▼
+Visitor writes and sends the email from their own account
+   │
+   ▼
+Delivered by the visitor's mail provider. The website and its server are not involved and log nothing.
 ```
 
-| Command | What it does |
+### E.3 Account deletion (not a form)
+
+`/delete-account` only **describes** the in-app deletion flow and the email fallback. The website
+submits nothing.
+
+---
+
+## F. Backend & API
+
+**This project is frontend-only.**
+
+| Item | Finding |
 | --- | --- |
-| `npm run dev` | Dev server with hot reload. Also serves `/faqchat.html` and `/smartskin.html` (§19). |
-| `npm run build` | Type-checks (`tsc -b`), then bundles to `dist/` |
-| `npm run preview` | Serves the built `dist/` locally with Vite, to check a production build |
-| `npm start` | Production server: `serve -s dist -l tcp://0.0.0.0:${PORT:-8080}` (run `build` first) |
-| `npm run lint` | Oxlint |
+| Server code | **None.** No `server.js`, Express/Fastify/Next API routes or serverless functions. The Railway commit (`6ffa849`) says so explicitly: "a static Vite SPA with no server.js". |
+| Production process | `serve -s dist -l tcp://0.0.0.0:${PORT:-8080}`, a third-party static file server (`serve` 14.2.6) with SPA fallback |
+| Middleware | Only `serve`'s built-in behaviour. There is no project middleware. |
+| Endpoints | **None.** Every path returns a static file, or `index.html` via the SPA fallback. |
+| Database / models | **None** |
+| Email / notification services | **None** |
+| External APIs called | **None** |
 
-When this document was written, `npm run build` succeeded and `npm run lint` reported only two
-`react/only-export-components` warnings (`lib/lazySection.tsx`, `components/ui/badge.tsx`).
-
-To test the legal pages locally, open `http://localhost:5173/privacy-policy` and `/delete-account`.
-
----
-
-## 18. Build and deployment
-
-**Build output.** `npm run build` produces `dist/`:
-
-- `dist/index.html`
-- `dist/assets/` with hashed JS and CSS chunks: one main bundle, one GSAP chunk, one chunk per lazy
-  section and legal page, and the Nunito font files
-- everything from `public/`, copied to the root
-
-**Hosting on Railway** (set up in commit `6ffa849`):
-
-1. Railway installs with `npm ci`, so `package-lock.json` must match `package.json`.
-2. It builds with `npm run build`.
-3. It starts with `npm start` → `serve -s dist -l tcp://0.0.0.0:$PORT`.
-   - `-s` sends `index.html` for unknown paths, which makes `/privacy-policy` and
-     `/delete-account` work on direct load.
-   - `-l tcp://0.0.0.0:…` makes the server reachable from outside the container. Without it,
-     `serve` listens only on localhost.
-4. Node 22 is pinned with `engines.node` and `.node-version`, because Vite 8 needs Node ≥ 22.12.
-
-`serve` is a normal dependency rather than a dev-dependency because the start command needs it at
-runtime.
-
-**Other hosts** (Cloudflare Pages, Netlify, Nginx, …) also work. Publish `dist/` and add a rewrite
-of all paths to `/index.html`.
-
-**Media files** are deployed separately. The `.mp4` films live in the `media.skintrix360.ai` R2
-bucket and must be uploaded there. Only the WebM film and its poster ship from `public/`.
-
-**Deployment checklist**
-
-1. `npm ci && npm run build` succeeds locally.
-2. `npm start`, then check `/`, `/privacy-policy`, `/delete-account` and `/#download`.
-3. If you added media, confirm it is reachable on `media.skintrix360.ai`.
-4. Push to `main`. Deploys are configured in the Railway dashboard, not in this repo, so confirm
-   there which branch Railway deploys.
+The app's own backend (`app.skintrix360.com`, which the Privacy Policy mentions) is **not part of
+this repository**.
 
 ---
 
-## 19. Debugging aids and dev-only files
+## G. Environment Variables & Configuration
 
-| Item | How to use it | Notes |
+### G.1 Environment variables
+
+| Variable | Used in | Purpose | Required | Default | Example |
+| --- | --- | --- | --- | --- | --- |
+| `PORT` | `package.json` → `start` script (shell expansion `${PORT:-8080}`) | Port for the production static server | No | `8080` | `PORT=8080` |
+
+That is the only variable. `src/` contains no `import.meta.env` or `process.env`, and the
+repository has no `.env` files or config loader. **No variables end up in the frontend bundle.**
+If you add any in the future, note that Vite inlines every `VITE_*` variable into public
+JavaScript, so they must never contain secrets.
+
+### G.2 Hard-coded configuration (edit in code)
+
+| Setting | File |
+| --- | --- |
+| Site name, canonical URL, App Store / Google Play URLs, privacy route, `contactUrl` (unused) | `src/lib/site.ts` (`SITE`) |
+| Video URLs (hero film, download film, poster) | `src/lib/media.ts` |
+| Support email | `CONTACT_EMAIL` in `src/pages/PrivacyPolicy.tsx` and `src/pages/DeleteAccount.tsx` |
+| Social URLs | `SOCIALS` in `src/components/layout/Footer.tsx` |
+| SEO tags, JSON-LD, favicons | `index.html` |
+
+### G.3 Configuration files
+
+| File | Controls |
+| --- | --- |
+| `package.json` | Scripts, dependencies, `engines.node >= 22.12.0`, `"type": "module"` |
+| `package-lock.json` | Exact versions used by `npm ci` |
+| `vite.config.ts` | Plugins `react()` and `tailwindcss()`; alias `@` → `./src`; `build.target: 'es2022'` |
+| `tsconfig.json` | Project references only |
+| `tsconfig.app.json` | `src/` compile: ES2023, strict, `noUnusedLocals/Parameters`, `erasableSyntaxOnly`, bundler resolution, `@/*` paths, `noEmit` |
+| `tsconfig.node.json` | Type-checks `vite.config.ts` |
+| `.oxlintrc.json` | Plugins `react`, `typescript`, `oxc`; `react/rules-of-hooks: error`; `react/only-export-components: warn` |
+| `.node-version` | `22` |
+| `.gitignore` | Ignored paths (it does **not** list `.env`; see I) |
+| `src/styles/index.css` | Tailwind v4 configuration (`@theme`, `@utility`); there is no `tailwind.config.js` |
+
+---
+
+## H. SEO & Performance
+
+### H.1 Titles and descriptions
+
+| Page | `<title>` | Meta description |
 | --- | --- | --- |
-| `?hero-debug` | Open `https://skintrix360.com/?hero-debug` (or the local equivalent) | Shows a badge with width, orientation, reduced-motion state, the hero variant mounted and its scale. Useful on real phones and tablets. |
-| `/faqchat.html` | Dev server only | Preview of `FaqChatAnimated`, an older chat-style FAQ that is no longer on the page |
-| `/smartskin.html` | Dev server only | Preview of `src/pages/SmartSkinAI.tsx`, a landing page for a **different product** ("SmartSkin AI"). Its own comment says it is unrouted, and its figures are placeholders. |
-| `faq3.mjs` | `node faq3.mjs <output-dir>`, with the dev server on port **5175** and Chrome installed | One-off Playwright check of the FAQ section that saves screenshots |
-| `shots/` | — | Screenshots from earlier visual checks. Not part of the site. |
+| `/` | SkinTrix360 — Skin Intelligence, Simplified | "AI-powered skin analysis that helps you understand your skin and track its changes over time. Scan with your phone and see how your skin changes." |
+| `/privacy-policy` | Privacy Policy — SkinTrix360 (set by JavaScript) | Same as `/` (not changed per page) |
+| `/delete-account` | Delete your SkinTrix360 account — SkinTrix360 (set by JavaScript) | Same as `/` (not changed per page) |
 
----
+The HTML is the same for every route, so crawlers that don't run JavaScript see the landing title
+and description, and the canonical `https://skintrix360.com/`, on the legal pages too.
 
-## 20. Security and privacy
+### H.2 Open Graph and social cards (`index.html`)
 
-- **Small attack surface.** The site is static: no server code, user input, accounts, cookies or
-  stored data.
-- **No secrets.** There are no API keys, tokens or `.env` files, and none are needed. Keep it that
-  way.
-- **Outbound links** that open a new tab use `rel="noopener noreferrer"`.
-- **Third parties.** Unsplash images are hot-linked. If the pending Google Tag Manager change
-  ships, whoever controls the GTM container can run any script on the site. Before enabling
-  tag-based analytics, add a cookie-consent mechanism, given that the Privacy Policy covers
-  EEA/UK users.
-- **No security headers are configured** in this repo. `serve` sends only its defaults: there is no
-  Content-Security-Policy, HSTS or Referrer-Policy. Add them at the host or CDN if needed.
-- **`.claude/settings.local.json`** exists locally but is not committed. Keep local tool files out of Git.
+`og:type=website`, `og:site_name`, `og:url`, `og:title`, `og:description`,
+`og:image=https://skintrix360.com/SkinTrix360-logo.webp` (800×237), `og:locale=en`;
+`twitter:card=summary_large_image`, `twitter:title`, `twitter:description`, `twitter:image`.
 
----
+### H.3 Sitemap and robots.txt
 
-## 21. Troubleshooting
+**Neither exists.** There is no `sitemap.xml` or `robots.txt` in `public/` or anywhere else in the
+repository. Because of the SPA fallback, requesting either file returns `index.html`.
 
-| Symptom | Cause and fix |
+### H.4 Structured data
+
+There is one JSON-LD block in `index.html`: `@type: SoftwareApplication`, with name,
+`applicationCategory: HealthApplication`, `operatingSystem: "iOS, Android"`, description, `url`,
+and `downloadUrl` (the App Store and Google Play URLs).
+
+### H.5 Analytics and tracking
+
+- **Committed code: none.**
+- **Uncommitted local change:** when this document was written, the working copy of `index.html`
+  contained a Google Tag Manager container snippet (a `<head>` script plus a `<noscript>` iframe).
+  It is not committed and not part of this documentation's commit. If it ships, it will load
+  whatever tags the GTM container defines.
+
+### H.6 Performance techniques
+
+| Technique | Where |
 | --- | --- |
-| `/privacy-policy` or `/delete-account` returns 404 in production | The host has no SPA fallback. Use `serve -s` or add a rewrite of all paths to `/index.html`. |
-| Build fails on the host | Node is older than 22.12. Set Node 22. |
-| `npm ci` fails with a lockfile mismatch | `package.json` changed without updating the lockfile. Run `npm install` and commit both files. |
-| Server starts but can't be reached in a container | `serve` is listening on localhost. Keep the `-l tcp://0.0.0.0:${PORT}` flag. |
-| Sections stay invisible (opacity 0) | `LazyMotion` was removed, or a component uses `motion.*` instead of `m.*`. |
-| Footer scrolls normally / reveal effect gone | An ancestor of the footer got `transform`, `filter`, `overflow: hidden`, `will-change`, `contain`, etc. See §7.4. |
-| Animations trigger at the wrong scroll position | ScrollTrigger measurements are stale. Call `requestScrollRefresh()` after layout changes. |
-| Hero jumps between stages on phones | Something is calling `ScrollTrigger.refresh()` directly or changing page height mid-scroll. Route all refreshes through `requestScrollRefresh()`. |
-| Hero film missing | Check that `https://media.skintrix360.ai/Model_02.mp4` loads. |
-| White box around the phone in the download section | The browser fell back to the MP4, which has a white background. This is expected. Don't add borders or shadows to the video. |
-| `/#section` link lands in the wrong place | The page keeps re-aligning for up to 6 s. Check that the `id` exists (§8 table). |
-| Hero shows the wrong layout on a specific device | Open the site with `?hero-debug` on that device (§19). |
+| Code splitting: six sections plus both legal pages are separate chunks, requested immediately in parallel with the first paint | `lib/lazySection.tsx`, `App.tsx` |
+| GSAP loaded with dynamic `import()` (its own chunk) | `lib/scrollRefresh.ts`, `Hero.tsx`, hooks |
+| `LazyMotion` with `domAnimation` features only | `App.tsx` |
+| Self-hosted variable font (no third-party font request) | `main.tsx` |
+| WebP images, `loading="lazy"`, `decoding="async"` | sections |
+| Videos: `preload="metadata"`, play only when visible | `FitScoreSection.tsx` |
+| `preconnect` to the media host | `index.html` |
+| Off-screen CSS animations paused | `hooks/useIdleOffscreenAnimation.ts` |
+| Debounced ScrollTrigger re-measure, deferred until scrolling stops | `lib/scrollRefresh.ts` |
+| Hashed asset file names (cache-busting) | Vite build |
+| Cache-control headers | **Not identified in the source code** (`serve` defaults) |
 
 ---
 
-## 22. Known issues and pending tasks
+## I. Security
 
-**Bugs and broken content**
+| Area | Finding |
+| --- | --- |
+| Input validation / sanitisation | Not applicable: there is no user input. No `dangerouslySetInnerHTML` in `src/`. |
+| API protection, rate limiting, CORS | Not applicable: there is no API. |
+| Authentication / authorization | None on the website |
+| Security headers / CSP | **Not identified in the source code.** `serve` sends its defaults, and there is no CSP, HSTS or Referrer-Policy configuration. |
+| Secrets | The scan of all tracked files found **no** API keys, passwords, tokens or private keys. There are no `.env` files. |
+| Personal data in the repo | None found. `shots/` holds UI screenshots and layout measurements. Untracked local file `.claude/settings.local.json` (tool settings) exists but is not committed. |
+| External links | New-tab links use `rel="noopener noreferrer"` |
 
-- **Store badge images are missing.** `FitScoreSection` requests `/badges/app-store.svg` and
-  `/badges/google-play.svg`, which have never existed in `public/`. Every visit makes two failed
-  requests, and the buttons show the icon-and-text fallback instead.
-- **Placeholder social links.** Snapchat and X point to `#` and open the current page in a new tab.
-- **Drafting notes are visible on the legal pages.** `/delete-account` ends with "This page is
-  informational, not legal advice. Have counsel review alongside your Privacy Policy.", and
-  `/privacy-policy` ends with "This document is provided as a template … Have qualified counsel
-  review the final text …". Both are shown to visitors.
-- **The skin-parameter count is inconsistent:** FAQ "15+", Consultation "35+", Privacy Policy "up to
-  14 skin indicators", How it works shows 12 chips. Product owners should decide the correct figure.
-- **The legal support email** (`CONTACT_EMAIL` in both legal pages) is on a different domain from the
-  product. Confirm this is intended.
+**Concerns**
 
-**Pending or unfinished**
+1. **`.gitignore` does not exclude `.env`.** It ignores `*.local` but not `.env`. If secrets are ever
+   added, add `.env` to `.gitignore` first.
+2. **Third-party content:** the Unsplash avatars are hot-linked, and they reveal visitor IPs to
+   Unsplash.
+3. **Pending GTM change:** this would allow arbitrary third-party scripts. Pair it with a cookie
+   consent mechanism, since the Privacy Policy addresses EEA/UK users, and consider a CSP.
+4. **No security headers.** Configure them at the host or CDN.
 
-- **Uncommitted Google Tag Manager change** in the local `index.html` (§12).
-- **`APP_FILM` video slots are empty** (`lib/media.ts`), so the devices show DOM mock screens.
-- **The MP4 fallback film is still on R2**, while the WebM and poster are in `public/`.
-- **The repository has moved** on GitHub (§1). Local clones should update their remote with
-  `git remote set-url origin <new URL>`.
-- **The copyright year** ("© 2026") is hard-coded in `Footer.tsx`.
-- **The Pricing buttons only lead to the App Store.** Android visitors have to use the download
-  section instead.
+---
 
-**Code health**
+## J. Dependencies
 
-- **Unused code.** 36 retired source files remain in `src/` and are not bundled:
-  - sections: `GetStarted` (commented out in `App.tsx`), `Audiences`, `Closing`, `Details`,
-    `DetailsVideo`, `FaceExplorer`, `Features`, `FinalBanner`, `FinalCta`, `ImageToData`,
-    `Parameters`, `Process`, `Proof`, `SkinStory`, `Story`, `Tracking`, `WhySkinTrix`
-  - layout: `FixedFooter`
-  - UI components: `animated-video-on-scroll`, `container-scroll-context`, `DeviceScreen`,
-    `FaqChatAnimated`, `faq-chat-conversation`, `FeatureSpotlight`, `PhoneMockup`,
-    `ScrollHighlightText`, `SkinAnalysisPanel`, `SkinVisionStage`, `StoreButton`
-  - hooks: `useMagnetic`, `useParallax`
-  - all five files in `components/app-screens/`
+### J.1 Runtime dependencies
 
-  Also unused: `sections/_Hero.scrollstage.tsx.bak`, the exported `TabletHero` in `Hero.tsx`, the
-  unused `site.ts` exports (§13) and several images in `public/` (§4).
-- **Repository clutter:** `shots/` (QA screenshots) and `undefined/` (stray files) are committed.
-- **`README.md`** is still the Vite template.
-- **No automated tests or CI.** Checks are manual: `npm run build`, `npm run lint` and visual review.
-- **Two lint warnings** (`react/only-export-components`).
-- **No security headers or Content-Security-Policy** (§20).
+| Package | Used for in this project |
+| --- | --- |
+| `react`, `react-dom` | All UI rendering (`main.tsx`) |
+| `framer-motion` | `m.*` reveals, `useScroll`/`useSpring`/`useTransform` (WhatItDoes, ScrollProgress, Hero), `AnimatePresence` (pricing numbers) |
+| `gsap` | ScrollTrigger hero pin, word reveals, preloader pulse |
+| `tailwindcss`, `@tailwindcss/vite` | Utility CSS and the Vite integration |
+| `react-icons` | Lucide (`lu`) and Font Awesome (`fa`, `fa6`) icons: store badges, social icons, section icons |
+| `lucide-react` | Icons in `Consultation.tsx` (and the unrouted `SmartSkinAI.tsx`) |
+| `@radix-ui/react-avatar` | Avatars with fallback (`ui/avatar.tsx`) |
+| `class-variance-authority` | Variants in `ui/badge.tsx` |
+| `@fontsource-variable/nunito` | Self-hosted Nunito variable font |
+| `serve` | Production static server (`npm start`) |
+
+### J.2 Development dependencies
+
+| Package | Used for |
+| --- | --- |
+| `typescript`, `@types/react`, `@types/react-dom`, `@types/node` | Type checking (`tsc -b` in `build`) |
+| `vite`, `@vitejs/plugin-react` | Dev server and bundler |
+| `oxlint` | Linter (`npm run lint`) |
+| `playwright-core` | `faq3.mjs` and screenshot QA scripts |
+| `qrcode` | **Not identified in the source code.** No file imports it. |
+
+There is no formatter configuration (no Prettier or Biome config), **no test framework**, and **no
+CI**.
+
+---
+
+## K. Deployment & Hosting
+
+### K.1 Commands
+
+| Command | Runs | Effect |
+| --- | --- | --- |
+| `npm ci` | — | Installs exact versions from `package-lock.json` |
+| `npm run dev` | `vite` | Dev server with HMR (default `http://localhost:5173`) |
+| `npm run build` | `tsc -b && vite build` | Type-checks, then writes `dist/` |
+| `npm run preview` | `vite preview` | Serves `dist/` locally |
+| `npm start` | `serve -s dist -l tcp://0.0.0.0:${PORT:-8080}` | Production static server with SPA fallback, listening on all interfaces |
+| `npm run lint` | `oxlint` | Lint |
+
+When this document was written, `npm run build` passed and `npm run lint` reported two
+`react/only-export-components` warnings and no errors.
+
+### K.2 Hosting platform
+
+**Railway**, verified from git history. Commit `6ffa849` ("Add a Railway start command and pin the
+Node version") added the `start` script and `.node-version` for "a new Railway service". It
+explains that `-s` is needed so `/privacy-policy` and `/delete-account` don't return 404, and that
+`-l tcp://0.0.0.0` is needed because `serve` otherwise binds to localhost. `.gitignore` also lists
+`shots/railway/`. There is no Railway config file (`railway.json` / `nixpacks.toml`), so service
+settings live in the Railway dashboard. Which branch auto-deploys is **not identified in the
+source code**.
+
+**Media hosting:** `media.skintrix360.ai`, a custom domain for Cloudflare R2 (commit `cb059d8`
+switched to it from a public `r2.dev` bucket URL). It serves `Model_02.mp4` and
+`skintrix-phone-v3.mp4`. Uploading to R2 is done outside this repository.
+
+### K.3 Production requirements
+
+- Node.js ≥ 22.12.0
+- An SPA fallback (every path → `index.html`)
+- The media host reachable over HTTPS
+- No environment variables are needed beyond an optional `PORT`
+
+### K.4 Deployment checklist
+
+1. `git status`: commit only what you intend to ship.
+2. `npm ci && npm run build` succeeds locally.
+3. `npm start`, then open `/`, `/privacy-policy`, `/delete-account`, `/#download`, and an unknown
+   path.
+4. Check the hero on a desktop, a portrait tablet and a phone. Use `?hero-debug` on real devices.
+5. New media: upload it to R2 and confirm the URL loads.
+6. Push to the branch Railway deploys (check the Railway dashboard).
+
+---
+
+## L. Maintenance & Troubleshooting
+
+### L.1 Common commands
+
+```bash
+npm ci                 # install
+npm run dev            # develop at http://localhost:5173
+npm run lint           # lint
+npm run build          # type-check + production build
+npm start              # serve dist/ like production (PORT optional)
+```
+
+### L.2 Where to make common changes
+
+| Change | File |
+| --- | --- |
+| Hero headline, lead, button labels, closing text | `src/lib/site.ts` (`HERO`, `HERO_CLOSE`) |
+| Hero stage cards | `src/components/sections/Hero.tsx` (`GROUP_LABELS`, `CARD_GROUPS`) |
+| "What it does" text | `src/lib/site.ts` (`WHAT`) |
+| How it works text / chips / chart | `src/components/sections/HowItWorks.tsx` |
+| UV example | `src/components/sections/UvIndex.tsx` (`UV`, `BANDS`) |
+| Calendar events and text | `src/components/sections/skin-plan/calendar-data.ts` |
+| Consultation text | `src/components/sections/Consultation.tsx` |
+| Compatibility examples | `src/components/ui/compatibility-verdicts.tsx` |
+| **Prices**, plans, token costs, features | `src/components/sections/Pricing.tsx` (`PRICING`, `PLANS`, `TOKEN_COSTS`, `FEATURES`) |
+| FAQ | `src/components/sections/Faq.tsx` (`DEFAULT_ITEMS`) |
+| Download heading / drifting cards | `src/components/sections/FitScoreSection.tsx` |
+| **Store links** | `src/lib/site.ts` (`SITE`) **and** JSON-LD `downloadUrl` in `index.html` |
+| **Contact email** | `CONTACT_EMAIL` in both files in `src/pages/` |
+| **Social links**, footer text, copyright year | `src/components/layout/Footer.tsx` |
+| Videos | `src/lib/media.ts` (+ upload to R2) |
+| Images | `public/` (reference as `/file.ext`) |
+| Colours, fonts, spacing, type scale | `src/styles/index.css` |
+| SEO / social preview | `index.html` |
+| Section order | `Landing` in `src/App.tsx` |
+
+### L.3 How to extend
+
+- **New page:** create `src/pages/NewPage.tsx` exporting `function NewPage()`. Add
+  `const NewPage = lazySection(() => import('@/pages/NewPage'), 'NewPage')` and a `ROUTES` entry
+  in `App.tsx`. Set `document.title` in a `useEffect`, as `PrivacyPolicy.tsx` does. The host's SPA
+  fallback already serves the path.
+- **New section:** create `src/components/sections/NewSection.tsx` with a named export and a
+  `<section id="…" aria-labelledby="…">`. Add it to `Landing` in `App.tsx`, eagerly or through
+  `lazySection`. If it changes page height after mount, call `requestScrollRefresh()`, never
+  `ScrollTrigger.refresh()`. Don't add `transform`, `filter`, `overflow: hidden`, etc. to
+  ancestors of the footer.
+- **New component:** put it in `src/components/ui/`, use the `@/` import alias, and reuse
+  `lib/motion.ts` presets and the `.type-*` classes.
+- **New API endpoint / form:** there is no backend. You would need a server or a third-party form
+  service, plus an `.env` entry in `.gitignore` for any secret, and a CSP / consent review.
+
+### L.4 Known limitations, inconsistencies and unused code
+
+**Defects / content issues**
+
+- **Missing store badge images:** `/badges/app-store.svg` and `/badges/google-play.svg` are
+  requested by `FitScoreSection.tsx`, but they have never been in `public/`. This causes 2 failed
+  requests per visit, and the text fallback renders.
+- **Placeholder social links:** Snapchat and X are `href="#"` with `target="_blank"`, so they open
+  the current page in a new tab (commit `3e60557` "for now").
+- **Drafting text visible on the legal pages:** `/delete-account` shows "This page is informational,
+  not legal advice. Have counsel review alongside your Privacy Policy."; `/privacy-policy` shows
+  "This document is provided as a template … Have qualified counsel review the final text …".
+- **Inconsistent skin-parameter count:** FAQ "15+", Consultation "35+", Privacy Policy "up to 14
+  skin indicators", How it works shows 12 chips.
+- **Pricing CTAs are App Store-only.** There is no Google Play option in that section.
+- **Legal pages share the landing page's meta description and canonical URL** (see H.1).
+- **The support email domain** differs from the product domain. Confirm this is intended.
+
+**Incomplete features**
+
+- `APP_FILM` video slots are empty (`lib/media.ts`).
+- The MP4 fallback is still on R2, while the WebM is in `public/`.
+- The copyright year is hard-coded.
+- No sitemap, robots.txt, analytics (committed), consent, tests or CI.
+
+**Documentation vs code**
+
+- `README.md` is the generic Vite template and describes nothing about this site. Follow the code
+  and this document instead.
+- `SITE.contactUrl` (`https://skintrix360.com/contact`) is defined, but no page uses it and no
+  `/contact` route exists (it would render the landing page).
+
+**Unused code** (not bundled):
+
+- 17 retired sections: `GetStarted` (commented out in `App.tsx`), `Audiences`, `Closing`, `Details`,
+  `DetailsVideo`, `FaceExplorer`, `Features`, `FinalBanner`, `FinalCta`, `ImageToData`, `Parameters`,
+  `Process`, `Proof`, `SkinStory`, `Story`, `Tracking`, `WhySkinTrix`.
+- 11 UI components (B.6), `layout/FixedFooter.tsx`, `hooks/useMagnetic.ts`, `hooks/useParallax.ts`,
+  and 5 files in `components/app-screens/`.
+- `sections/_Hero.scrollstage.tsx.bak`, the exported `TabletHero`, and `pages/SmartSkinAI.tsx` (a
+  different product).
+- `site.ts` exports `NAV_LINKS`, `STEPS`, `JOURNEY`, `PRODUCT`, `REASONS`, `FINAL_CTA`, and
+  `media.ts` `DETAIL_FILM`. These are only used by retired code or nothing.
+- Unused images in `public/` (B.2). The `qrcode` dev-dependency is unused.
+- Repository clutter: `shots/`, `undefined/`.
+
+### L.5 Troubleshooting
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| `/privacy-policy` or `/delete-account` returns 404 in production | No SPA fallback | Use `serve -s` or a host rewrite to `/index.html` |
+| Build fails on the host | Node < 22.12 | Use Node 22 (`.node-version`) |
+| `npm ci` fails | Lockfile doesn't match `package.json` | `npm install`, then commit both files |
+| Server unreachable in a container | `serve` bound to localhost | Keep `-l tcp://0.0.0.0:${PORT}` |
+| Sections stay invisible | `LazyMotion` removed, or `motion.*` used under `strict` | Keep `LazyMotion` and use `m.*` |
+| Footer reveal broken | An ancestor got `transform`, `filter`, `overflow: hidden`, `will-change`, `contain`, … | Remove the property (C.4) |
+| Scroll animations fire at the wrong place | Stale ScrollTrigger measurements | Call `requestScrollRefresh()` after layout changes |
+| Hero jumps stages on phones | Direct `ScrollTrigger.refresh()` or page height changing mid-scroll | Route refreshes through `requestScrollRefresh()` |
+| Hero shows the wrong layout on a device | Width, orientation or reduced-motion setting | Open with `?hero-debug` on that device |
+| No hero film | Media host unreachable | Check `https://media.skintrix360.ai/Model_02.mp4` |
+| White box around the download film | MP4 fallback (no alpha channel) | Expected. Don't add borders or shadows to the video. |
+| `/#section` lands in the wrong place | Page still assembling | It re-aligns for up to 6 s. Check the `id` (C.2). |
+| Store buttons show text instead of badges | `/badges/*.svg` missing | Add the SVGs to `public/badges/` |
+
+---
+
+## M. External Services & Integrations
+
+| Service | Purpose | Integrated in | Configuration | Needed for the site to work? |
+| --- | --- | --- | --- | --- |
+| Cloudflare R2 (`media.skintrix360.ai`) | Hosts the hero film and the MP4 download film | `src/lib/media.ts`; `preconnect` in `index.html` | Upload files to the bucket. URLs are hard-coded. | No. The page works without them, but the hero film and the fallback video are missing. |
+| Unsplash (`images.unsplash.com`) | 3 avatar photos | `src/components/sections/Consultation.tsx` (`unsplashFace`) | None | No (initials fallback) |
+| Apple App Store | Download link (Pricing, download section, JSON-LD) | `src/lib/site.ts`, `index.html` | URL in `SITE.appStoreUrl` | Yes, for the site's goal |
+| Google Play | Download link (download section, JSON-LD) | `src/lib/site.ts`, `index.html` | URL in `SITE.playStoreUrl` | Yes, for the site's goal |
+| Instagram, TikTok, Facebook | Social profile links | `src/components/layout/Footer.tsx` | URLs in `SOCIALS` | No |
+| Snapchat, X | Placeholders (`#`) | `src/components/layout/Footer.tsx` | URLs not set | No |
+| Email (visitor's mail client) | Support contact via `mailto:` | `src/pages/PrivacyPolicy.tsx`, `src/pages/DeleteAccount.tsx` | `CONTACT_EMAIL` | No |
+| Railway | Hosting | `package.json` `start`, `.node-version` (commit `6ffa849`) | Railway dashboard | Yes (current host) |
+| npm / Fontsource (build time) | Nunito font files bundled into `dist/` | `src/main.tsx` | None | Yes at build time; no runtime request |
+| Google Tag Manager | Tag loading | **Uncommitted** local `index.html` change only | GTM container | Not part of the committed site |
+| Stripe, OpenAI, Firebase | Mentioned in page **text** only (app features) | `Pricing.tsx`, `PrivacyPolicy.tsx` | — | Not integrated in this website |
+
+---
+
+## N. Implementation Status Summary
+
+| Feature | Status |
+| --- | --- |
+| Landing page with 10 sections | Implemented |
+| Privacy Policy page | Implemented |
+| Delete-account information page | Implemented |
+| Path routing + SPA fallback in production | Implemented |
+| Hash-link alignment on load | Implemented |
+| Responsive phone / tablet / desktop layouts | Implemented |
+| Scroll-pinned hero (5 stages) | Implemented |
+| Reveal, marquee, chart, scan and wordmark animations | Implemented |
+| Reduced-motion support | Implemented |
+| Accessibility features (skip link, ARIA, keyboard) | Implemented |
+| Pricing monthly/yearly toggle | Implemented |
+| FAQ accordion | Implemented |
+| Skincare calendar (example data, real dates) | Implemented |
+| UV index (example data) | Implemented (static sample only) |
+| App Store / Google Play links | Implemented |
+| Store badge images | Partially implemented (images missing, text fallback) |
+| Social links | Partially implemented (Snapchat, X placeholders) |
+| In-device app videos (`APP_FILM`) | Not implemented |
+| SEO meta, Open Graph, Twitter cards, JSON-LD | Implemented (shared by all routes) |
+| Per-page meta descriptions / canonicals | Not implemented |
+| Sitemap / robots.txt | Not implemented |
+| Analytics / tag manager | Not implemented in committed code (GTM pending locally) |
+| Cookie consent | Not implemented |
+| Forms, validation, spam protection | Not implemented |
+| Email sending | Not implemented (`mailto:` links only) |
+| Backend / API / database | Not implemented |
+| Authentication / user accounts | Not implemented (app only) |
+| Payments | Not implemented (app only) |
+| Search / filters | Not implemented |
+| Internationalisation | Not implemented |
+| Security headers / CSP | Not implemented |
+| Automated tests / CI | Not implemented |
